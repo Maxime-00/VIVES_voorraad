@@ -6,6 +6,7 @@ from contextlib import redirect_stdout
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from urllib.parse import urlsplit
 from unittest.mock import patch
@@ -44,8 +45,9 @@ class MockInvenTree:
         assert method == 'GET'
         if path == '':
             return {'apiVersion': 570}
-        if path == 'order/po/1/':
-            return {'pk': 1, 'reference': 'PO-0001', 'status': self.status, 'supplier': self.supplier}
+        if path in ('order/po/1/', 'order/po/2/'):
+            pk = int(path.split('/')[2])
+            return {'pk': pk, 'reference': f'PO-{pk:04d}', 'status': self.status, 'supplier': self.supplier}
         raise AssertionError(path)
 
     def rows(self, path):
@@ -88,6 +90,45 @@ class QRTests(unittest.TestCase):
             os.environ['QR_DRY_RUN'] = 'no'
             with self.assertRaises(RuntimeError):
                 Settings.from_env()
+
+    def test_quantity_config_validates_overrides_and_defaults(self):
+        env = {'INVENTREE_SITE_URL': 'https://example.org', 'INVENTREE_API_TOKEN': 'test-token',
+               'QR_USERNAME': 'teacher', 'QR_PASSWORD': 'test-password'}
+        with patch.dict(os.environ, env, clear=True), patch('qr_order.app.load_env'):
+            self.assertEqual(Settings.from_env().quantity, 10)
+            self.assertEqual(Settings.from_env().quantities, {})
+            os.environ.update(QR_QUANTITY='15', QR_QUANTITIES='{"B303-002": 20}')
+            settings = Settings.from_env()
+            self.assertEqual(settings.quantity, 15)
+            self.assertEqual(settings.quantities, {'B303-002': 20})
+            for config in ('[]', '{', '{"a/b":10}', '{"B303-002":0}', '{"B303-002":-1}',
+                           '{"B303-002":10.2}', '{"B303-002":"10"}', '{"B303-002":true}'):
+                with self.subTest(config=config), patch.dict(os.environ, QR_QUANTITIES=config):
+                    with self.assertRaisesRegex(ValueError, 'QR_QUANTITIES'):
+                        Settings.from_env()
+
+    def test_details_dry_run_and_live_write_use_component_override(self):
+        self.settings.quantities = {'B303-002': 20}
+        self.api.links[0]['pack_quantity'] = '5'
+        data = self.client.get(self.url, auth=self.auth).json()
+        self.assertEqual((data['quantity'], data['packs']), (20, 4))
+        self.assertEqual(self.confirm(self.client).json()['quantity'], 20)
+        self.enable_live()
+        self.assertEqual(self.confirm(TestClient(create_app(self.settings, self.api))).json()['state'], 'sent')
+        self.assertEqual(self.api.posts[0]['quantity'], 4)
+
+    def test_reservation_survives_po_rollover_without_blocking_future_po(self):
+        self.enable_live()
+        self.api.fail_post = True
+        with self.assertRaises(HTTPException):
+            Orders(self.settings, self.api).submit('B303-002')
+        self.api.fail_post = False
+        next_po = replace(self.settings, po=2)
+        future = Orders(next_po, self.api)
+        self.assertEqual(future.submit('B303-002')['state'], 'sent')
+        self.assertEqual(future.submit('B303-002')['state'], 'reserved')
+        self.assertEqual(Orders(self.settings, self.api).submit('B303-002')['state'], 'reserved')
+        self.assertEqual([post['order'] for post in self.api.posts], [1, 2])
 
     def test_authentication_required(self):
         self.assertEqual(self.client.get(self.url).status_code, 401)

@@ -1,4 +1,4 @@
-# QR-aanvragen B303
+# QR-aanvragen en labels
 
 Deze afzonderlijke FastAPI-app vervangt voor nieuwe QR-codes de oude Flask-flow.
 De bestaande `inventree_qr_api.py` en Caddyfile zijn niet gewijzigd. De optionele
@@ -8,7 +8,7 @@ Docker-dry-runservices en HTTPS-procedure staan in [VM-dry-run](qr_vm_dry_run.md
 ## Lokaal starten
 
 ```bash
-python -m pip install -r requirements-qr.txt
+python -m pip install -r requirements-labels.txt
 python -m unittest discover -s tests -v
 python -m uvicorn qr_order.app:create_app --factory --host 127.0.0.1 --port 8080 --no-access-log
 ```
@@ -23,23 +23,47 @@ Geen CORS inschakelen. De POST vereist een extra bevestigingsheader tegen CSRF.
 Ga naar `/onderdeel/B303-002`, meld aan en bevestig. In dry-run worden alleen GETs
 naar InvenTree gestuurd; er verschijnt een expliciete testmelding.
 Scannen voert nooit een POST uit. `QR_QUANTITY` telt eenheden van het interne
-onderdeel. De app gebruikt de Farnell-verpakkingsgrootte uit InvenTree en vereist
+onderdeel en is standaard 10. Voeg optioneel een JSON-object toe aan de bestaande
+`.env` om aantallen per exacte IPN in te stellen.
+
+```dotenv
+QR_QUANTITIES='{"B303-002":20,"B303-004":5}'
+```
+
+Elke waarde moet een positief geheel getal zijn. Zowel de webapp als de
+generator lezen dezelfde instellingen. De app gebruikt de Farnell-verpakkingsgrootte uit InvenTree en vereist
 een geheel aantal verpakkingen. De bestelregel gebruikt dat aantal verpakkingen.
 Bij SKU 9339051 komt de test met 10 eenheden overeen met 10 verpakkingen van elk
 één exemplaar. Farnell-minima en bestelveelvouden zijn afzonderlijke voorwaarden
 en moeten bij de beoordeling van de bestellijst worden gecontroleerd.
 [InvenTree-documentatie over verpakkingsgroottes](https://docs.inventree.org/en/stable/purchasing/supplier/)
 
-## QR-code
+## QR-labels genereren
 
-Genereer `data/b303-002-qr.png` met de HTTPS-app-URL die de telefoon kan bereiken.
-Gebruik bij een VM-IP dezelfde waarde als `QR_BIND_IP` en poort 8443.
+Voer de opdrachten uit vanuit de repo-root. Stel `INVENTREE_SITE_URL` en
+`INVENTREE_API_TOKEN` in via de bestaande `.env` of procesomgeving. Gebruik een
+InvenTree-token met leestoegang tot onderdelen, leveranciers en SupplierParts.
+Geef de HTTPS-origin van de QR-webapp via `--base-url` of `QR_BASE_URL` op.
+De origin bevat het adres en eventueel de poort, zonder pad of inloggegevens.
 
 ```bash
-python scripts/generate_qr.py --base-url https://jullie-qr-host.example.org
+python -m scripts.generate_qr --ipn B303-002 --base-url https://jullie-qr-host.example.org
+python -m scripts.generate_qr --b303 --base-url https://jullie-qr-host.example.org
+python -m scripts.generate_qr --b303 --base-url https://jullie-qr-host.example.org --pdf data/qr-labels/b303-a4.pdf
 ```
 
-Dit is de URL van de FastAPI-app, niet de InvenTree-URL. Geen credentials in QR-codes.
+`--ipn` selecteert één actief onderdeel met een exacte IPN. `--b303` selecteert
+actieve onderdelen waarvan de IPN met `B303-` begint, ook als zij in verschillende
+InvenTree-categorieën staan. De generator schrijft PNG's naar `data/qr-labels/`
+of naar `--output-dir`. Voeg `--pdf` toe voor een A4-blad met maximaal tien
+labels per pagina. Print op ware grootte.
+
+De generator gebruikt alleen GET-aanroepen en meldt per IPN een ontbrekende,
+inactieve of onduidelijke Farnell-koppeling of een ongeldige verpakkingsgrootte.
+Het label wordt wel gemaakt. De webapp blokkeert de bestelling totdat de
+leverancierskoppeling en verpakking kloppen. QR-codes bevatten alleen de
+webapp-origin en de IPN-route. De afgedrukte labels blijven bruikbaar bij een
+nieuwe bestellijst of gewijzigde bestelhoeveelheid.
 
 ## OpenAPI v570 en eerste live test
 
@@ -79,6 +103,14 @@ controleert de beheerder InvenTree vóór het eventueel vrijgeven van de reserve
 Verwijder het register niet bij herstarten. Dry-runs maken geen reservering.
 Gebruik één gedeelde lokale SQLite-database voor alle workers; geen replicas met
 afzonderlijke databases en geen SQLite op een netwerkschijf.
+
+Voor een volgende bestellijst configureer je in de live override `OPEN_PO_ID`
+met de interne ID van de nieuwe Pending Farnell-PO. Laat alle QR-workers op
+dezelfde PO overschakelen en behoud het bestaande `qr-state`-volume. De unieke
+sleutel geldt per PO: een eerdere aanvraag of timeout blijft gekoppeld aan de
+oude PO, terwijl hetzelfde onderdeel opnieuw kan worden aangevraagd op de
+nieuwe PO. Bij terugkeer naar de oude PO gelden de bestaande reserveringen
+nog steeds. Opschonen is geen onderdeel van een PO-wissel.
 
 Een extern proces of handmatige gebruiker kan buiten dit register tegelijk de PO
 wijzigen. InvenTree biedt hier geen door deze app bewezen atomair compare-and-create

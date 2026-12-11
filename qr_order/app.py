@@ -3,11 +3,9 @@ import hmac
 import json
 import logging
 import os
-import re
 import sqlite3
 from contextlib import contextmanager
-from dataclasses import dataclass
-from decimal import Decimal, DecimalException
+from dataclasses import dataclass, field
 from http.client import HTTPException as HTTPTransportError
 from pathlib import Path
 from urllib.parse import urlencode, urljoin
@@ -16,6 +14,10 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
+from qr_order.catalogue import (
+    PackQuantityError, farnell_link, find_farnell, load_quantities, pack_count,
+    valid_ipn, validate_quantities,
+)
 from scripts.import_components import API, ImportFailure, ROOT, load_env
 
 log = logging.getLogger('uvicorn.error.qr_order')
@@ -32,6 +34,7 @@ class Settings:
     database: Path = ROOT / 'runtime/qr_requests.sqlite3'
     schema: Path | None = None
     quantity: int = 10
+    quantities: dict[str, int] = field(default_factory=dict)
 
     @classmethod
     def from_env(cls):
@@ -42,10 +45,11 @@ class Settings:
         mode = os.getenv('QR_DRY_RUN', 'true')
         if mode not in ('true', 'false'):
             raise RuntimeError('QR_DRY_RUN moet true of false zijn')
+        default, overrides = load_quantities()
         return cls(*(os.environ[k] for k in keys), po=int(os.getenv('OPEN_PO_ID', '1')),
                    dry_run=mode == 'true', database=Path(os.getenv('QR_DATABASE', str(ROOT / 'runtime/qr_requests.sqlite3'))),
                    schema=Path(os.environ['QR_OPENAPI_FILE']) if os.getenv('QR_OPENAPI_FILE') else None,
-                   quantity=int(os.getenv('QR_QUANTITY', '10')))
+                   quantity=default, quantities=overrides)
 
 
 class Client(API):
@@ -101,8 +105,9 @@ def verify_schema(schema):
 class Orders:
     def __init__(self, settings, client):
         self.settings, self.client = settings, client
-        if settings.quantity <= 0 or settings.po <= 0:
-            raise ValueError('Aantal en PO-ID moeten positief zijn')
+        validate_quantities(settings.quantity, settings.quantities)
+        if settings.po <= 0:
+            raise ValueError('PO-ID moet positief zijn')
         settings.database.parent.mkdir(parents=True, exist_ok=True)
         with self.db() as db:
             db.execute('CREATE TABLE IF NOT EXISTS requests (po INTEGER, part INTEGER, state TEXT, PRIMARY KEY(po, part))')
@@ -117,7 +122,7 @@ class Orders:
             connection.close()
 
     def resolve(self, ipn):
-        if not re.fullmatch(r'[A-Za-z0-9_-]{1,64}', ipn):
+        if not valid_ipn(ipn):
             raise HTTPException(400, 'Ongeldige onderdeelcode.')
         if str(self.client.request('GET', '').get('apiVersion')) != '570':
             raise HTTPException(503, 'InvenTree API-versie moet 570 zijn.')
@@ -125,35 +130,20 @@ class Orders:
         if len(parts) != 1 or not parts[0].get('active', False):
             raise HTTPException(404, 'Geen uniek actief onderdeel gevonden.')
         part = parts[0]
-        suppliers = [s for s in self.client.rows('company/?limit=100') if s['name'].casefold() == 'farnell' and s.get('is_supplier') and s.get('active')]
-        if len(suppliers) != 1:
+        supplier_pk = find_farnell(self.client)
+        if supplier_pk is None:
             raise HTTPException(409, 'Geen unieke actieve Farnell-leverancier.')
-        supplier = suppliers[0]
-        links = [s for s in self.client.rows('company/part/?' + urlencode({'part': part['pk'], 'supplier': supplier['pk'], 'limit': 100}))
-                 if s['part'] == part['pk'] and s['supplier'] == supplier['pk'] and s.get('SKU') and s.get('active', True)]
-        if len(links) != 1:
+        rows = self.client.rows('company/part/?' + urlencode({'part': part['pk'], 'supplier': supplier_pk, 'limit': 100}))
+        link = farnell_link(rows, part['pk'], supplier_pk)
+        if link is None:
             raise HTTPException(409, 'Geen unieke geldige Farnell SupplierPart; bestellen geblokkeerd.')
-        return part, links[0], self.pending_po(supplier['pk'])
+        return part, link, self.pending_po(supplier_pk)
 
     def pending_po(self, supplier_pk):
         po = self.client.request('GET', f'order/po/{self.settings.po}/')
         if po.get('pk') != self.settings.po or po.get('status') != 10 or po.get('supplier') != supplier_pk:
             raise HTTPException(409, 'Bestellijst moet Pending zijn en bij Farnell horen.')
         return po
-
-    def pack_count(self, link):
-        # InvenTree stores PO line quantities in packs and exposes the pack size in base units.
-        size = link.get('pack_quantity_native', link.get('pack_quantity'))
-        try:
-            pack_size = Decimal(1) if size == '' else Decimal(str(size))
-            if not pack_size.is_finite() or pack_size <= 0:
-                raise ValueError
-            packs, remainder = divmod(Decimal(self.settings.quantity), pack_size)
-        except (DecimalException, ValueError):
-            raise HTTPException(409, 'Ongeldige Farnell-verpakkingsgrootte in InvenTree.') from None
-        if remainder:
-            raise HTTPException(409, 'Het ingestelde aantal past niet in volledige Farnell-verpakkingen.')
-        return int(packs)
 
     def existing_line(self, part, link):
         lines = self.client.rows('order/po-line/?' + urlencode({'order': self.settings.po, 'limit': 100}))
@@ -166,10 +156,11 @@ class Orders:
         existing = {'message': 'Dit onderdeel staat al op de bestellijst.', 'state': 'existing'}
         if self.existing_line(part, link):
             return existing
-        packs = self.pack_count(link)
+        quantity = self.settings.quantities.get(ipn, self.settings.quantity)
+        packs = pack_count(link, quantity)
         if self.settings.dry_run:
             log.info('QR dry-run voltooid; geen InvenTree-wijzigingen')
-            return {'message': 'Dry-run geslaagd. Er is geen bestelregel toegevoegd.', 'state': 'dry-run', 'quantity': self.settings.quantity}
+            return {'message': 'Dry-run geslaagd. Er is geen bestelregel toegevoegd.', 'state': 'dry-run', 'quantity': quantity}
         verify_schema(self.settings.schema)
         # Persist intent BEFORE the network call. A timeout must never trigger a second POST.
         try:
@@ -236,17 +227,22 @@ def create_app(settings=None, client=None):
         return JSONResponse({'detail': 'Het aanvraagregister is niet beschikbaar. Laat de beheerder de bestellijst controleren.'},
                             status_code=503)
 
+    @app.exception_handler(PackQuantityError)
+    async def pack_error(request, exc):
+        return JSONResponse({'detail': str(exc)}, status_code=409)
+
     @app.get('/onderdeel/{ipn}', response_class=HTMLResponse, dependencies=[Depends(authenticate)])
     def page(ipn: str):
-        if not re.fullmatch(r'[A-Za-z0-9_-]{1,64}', ipn):
+        if not valid_ipn(ipn):
             raise HTTPException(400, 'Ongeldige onderdeelcode.')
         return (Path(__file__).parent / 'index.html').read_text(encoding='utf-8')
 
     @app.get('/api/onderdeel/{ipn}', dependencies=[Depends(authenticate)])
     def details(ipn: str):
         part, link, po = orders.resolve(ipn)
+        quantity = settings.quantities.get(ipn, settings.quantity)
         return {'name': part['name'], 'description': part['description'], 'sku': link['SKU'],
-                'quantity': settings.quantity, 'packs': orders.pack_count(link),
+                'quantity': quantity, 'packs': pack_count(link, quantity),
                 'dry_run': settings.dry_run, 'reference': po['reference']}
 
     @app.post('/api/onderdeel/{ipn}/aanvragen', dependencies=[Depends(authenticate)])
