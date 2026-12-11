@@ -1,4 +1,4 @@
-# Voorbereiding VM-dry-run (nog niet uitgerold)
+# VM-dry-run
 
 De twee nieuwe services zijn opt-in met profiel `qr-dry-run`. Alleen deze services
 worden gestart; InvenTree, PostgreSQL, Authentik en hun bestaande proxy blijven zoals ze zijn.
@@ -7,15 +7,13 @@ de nieuwe `qr-proxy` en gebruikt TCP 8443. Geen HTTP-poort wordt gepubliceerd.
 
 | Dienst | Bereikbaar | Gedrag |
 |---|---|---|
-| InvenTree | http://10.20.225.77:8000 | Bestaande toegang, ongewijzigd |
-| QR-proxy | https://10.20.225.77:8443 | TLS met interne CA |
+| InvenTree | VM-adres, TCP 8000 | Bestaande toegang, ongewijzigd |
+| QR-proxy | `https://<QR_BIND_IP>:8443` | TLS met interne CA |
 | QR-web | Alleen Docker-netwerk, 8080 | FastAPI, vaste dry-run |
 | InvenTree vanuit QR-web | http://inventree-server:8000/api/ | Alleen GET; intern Docker-netwerk |
 
-De QR-code `data/b303-002-qr.png` bevat
-`https://10.20.225.77:8443/onderdeel/B303-002`. Dit gebruikt het opgegeven echte
-VM-IP; bereikbaarheid vanaf VIVES-wifi en de firewall zijn nog niet bevestigd.
-Verander bij een ander IP `QR_BIND_IP` en genereer de QR opnieuw.
+Stel `QR_BIND_IP` in op het LAN-adres van de VM. Zonder instelling is de proxy
+alleen lokaal bereikbaar via loopback. Genereer de QR opnieuw wanneer het IP wijzigt.
 
 ## HTTPS op het VIVES-netwerk
 
@@ -26,7 +24,7 @@ Controleer de SHA-256-fingerprint via een onafhankelijk vertrouwd kanaal.
 Omzeil certificaatwaarschuwingen niet en gebruik geen `curl -k`.
 Alleen het publieke `root.crt` mag worden gedeeld, nooit CA-private keys of `/data`.
 
-VIVES-IT moet bevestigen dat de wifi/VLAN-route naar 10.20.225.77 TCP 8443 bestaat.
+Controleer de wifi/VLAN-route naar het VM-adres op TCP 8443 met VIVES-IT.
 Beperk de VM-firewall tot de bedoelde VIVES-subnetten; geen internet-portforwarding
 of publieke tunnel. Subnetten zijn niet aangeleverd, dus er zijn geen firewallregels
 verzonnen of toegepast. Voor uitrol naar meer telefoons verdient een VIVES-DNS-naam
@@ -35,8 +33,8 @@ Zie [Caddy local HTTPS](https://caddyserver.com/docs/automatic-https#local-https
 
 ## Startprocedure na expliciete toestemming voor uitrol op de VM
 
-Voer uit in deze checkout op branch `feat/qr-order-system`, vanuit de repo-root.
-Voeg `INVENTREE_API_TOKEN`, `QR_USERNAME`, `QR_PASSWORD` en `QR_BIND_IP=10.20.225.77`
+Voer uit vanuit de repo-root.
+Voeg `INVENTREE_API_TOKEN`, `QR_USERNAME`, `QR_PASSWORD` en `QR_BIND_IP`
 toe aan de bestaande root `.env` zonder Docker/Authentik-waarden te overschrijven.
 Gebruik een read-only InvenTree-token voor deze dry-run. `chmod 600 .env` op Ubuntu.
 Geen secrets in shellargumenten, QR, Git of uitvoer van `docker compose config`.
@@ -66,7 +64,7 @@ openssl x509 -in /tmp/vives-qr-root.crt -noout -fingerprint -sha256
 Stuur dit bestand alleen via een vertrouwde beheerde route naar de telefoon. Daarna:
 
 ```bash
-curl --cacert /tmp/vives-qr-root.crt https://10.20.225.77:8443/healthz
+curl --cacert /tmp/vives-qr-root.crt "https://${QR_BIND_IP}:8443/healthz"
 docker compose --profile qr-dry-run exec -T qr-web python -m scripts.qr_vm_check
 ```
 
@@ -95,7 +93,6 @@ docker compose --profile qr-dry-run stop qr-web qr-proxy
 ```
 
 Gebruik geen `docker compose down` of `down -v`: dat kan bestaande services raken.
-Alle configuratie is voorbereid in Git; op de VM is niets gestart, herstart of gewijzigd.
 
 ## Lokale verificatie en beperkingen
 
@@ -105,5 +102,3 @@ en een lege env_file: alle bestaande service-definities zijn identiek aan de vor
 commit. De lokale root `.env` bevat standalone labels die Docker Compose niet accepteert;
 die is niet gewijzigd. Op de VM moeten labels commentaar zijn (`# ...`) en variabelen
 gewone `NAAM=waarde`-regels. Voer daar `config --quiet` uit vóór starten.
-De echte v570-specificatie en smartphone/VM-keten zijn hier nog niet geverifieerd:
-de VM is niet bereikbaar en er is geen lokaal API-token of schema beschikbaar.
