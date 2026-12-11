@@ -3,7 +3,7 @@ Project voor Netwerk Experience '26-'27
 
 ## QR-bestelautomatisering (FastAPI)
 
-Zie [installatie, dry-run, QR-code en live-testprocedure](docs/qr_order_system.md).
+Zie [installatie, QR-labels, dry-run en live-testprocedure](docs/qr_order_system.md).
 De nieuwe app gebruikt IPN-URLs en vraagt expliciete bevestiging. Standaard wordt
 niets naar InvenTree geschreven. De bestaande Flask-route wordt niet gebruikt.
 Voor de voorbereide Docker/HTTPS-uitrol zonder bestaande services te herstarten:
@@ -76,6 +76,7 @@ python scripts/import_components.py --limit 2 --verbose
 # Alleen na expliciete toestemming voor databasewijzigingen:
 python scripts/import_components.py --apply --limit 2
 python scripts/import_components.py --apply
+python -m pip install -r requirements-labels.txt
 python -m unittest discover -s tests -v
 ```
 

@@ -5,4 +5,3 @@ services:
       QR_DRY_RUN: "${QR_DRY_RUN:-true}"
       QR_OPENAPI_FILE: "${QR_OPENAPI_FILE:-/state/openapi-v570.json}"
       OPEN_PO_ID: "${OPEN_PO_ID:-1}"
-      QR_QUANTITY: "${QR_QUANTITY:-10}"

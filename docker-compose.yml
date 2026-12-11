@@ -16,7 +16,8 @@ services:
       QR_USERNAME: ${QR_USERNAME:-}
       QR_PASSWORD: ${QR_PASSWORD:-}
       OPEN_PO_ID: "1"
-      QR_QUANTITY: "10"
+      QR_QUANTITY: "${QR_QUANTITY:-10}"
+      QR_QUANTITIES: "${QR_QUANTITIES:-}"
       # Intentionally fixed; root .env cannot enable live writes.
       QR_DRY_RUN: "true"
       QR_DATABASE: /state/qr_requests.sqlite3
