@@ -1,5 +1,6 @@
 {
     auto_https disable_redirects
+    default_sni {$QR_BIND_IP}
 }
 
 https://{$QR_BIND_IP}:8443 {
