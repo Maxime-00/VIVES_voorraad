@@ -1,123 +1,120 @@
-# Fysieke werking — materialenbakjes met QR-codes
+# Fysieke werking — bakjes met QR-codes in lokaal B303
 
-Dit document beschrijft hoe het QR-bestelsysteem **in de praktijk** werkt:
-materialenbakjes met een QR-code op het deksel, gescand met een telefoon,
-waarna het onderdeel automatisch op de bestellijst in InvenTree komt te staan.
+Dit document beschrijft de **fysieke opstelling in lokaal B303 (oranje kast)**:
+materialenbakjes in de oranje kast, met een QR-code-sticker op de achterkant
+van elk bakje. Overige materialen (schermen, meetapparatuur) worden niet in
+bakjes bewaard en hebben ook geen QR-code nodig.
 
 ## Overzicht
 
 ```mermaid
 flowchart LR
-    A[Materialen in bakje] --> B[QR-label op deksel]
+    A[Materialen in bakje] --> B[QR-sticker op achterkant]
     B --> C[Telefoon scant QR]
-    C --> D[QR-webapp: onderdeel + voorraad]
+    C --> D[QR-webapp: onderdeel-info]
     D --> E[Gebruiker bevestigt]
     E --> F[Bestelregel op PO in InvenTree]
-    F --> G[Nieuwe bakjes aanvullen bij Farnell]
+    F --> G[Bakje aanvullen via Farnell-bestelling]
 ```
 
-Het idee: **wie het bakje leeghaalt of leeg ziet, scant de QR-code.**
-De app toont wat er in het bakje zit en voegt het onderdeel toe aan één
- gedeelde bestellijst (Purchase Order) in InvenTree. Nergens hoeft iemand
- handmatig onderdelen te zoeken of aantallen in te typen.
+Het idee: **wie het bakje leeghaalt of leeg ziet, scant de QR op de
+achterkant.** De app toont het onderdeel en voegt het toe aan één gedeelde
+bestellijst (Purchase Order) in InvenTree.
+
+## Wat hoort in een bakje, wat niet
+
+| Categorie | Bakje + QR? | Toelichting |
+| --- | --- | --- |
+| Weerstanden, LED's, jumpers, headers, breadboards | ✅ Ja | Onderdelen uit de B303-lijst (`data/b303_components.csv`) |
+| Kabels, soldeermateriaal | ✅ Ja (indien op de B303-lijst) | Zolang het een aparte catalogusregel in InvenTree is |
+| Schermen, monitoren, toetsenborden, muizen | ❌ Nee | Worden niet vaak besteld; blijven los in de kast |
+| Meetapparatuur (multimeters, oscilloscopen), labvoedingen | ❌ Nee | Vaste inventaris, geen bestelflow via QR |
+| Ontwikkelborden (Arduino, STM32, Mbed, RPi) | ❌ Nee | Worden zelden bijbesteld; losse opslag in de kast |
+
+De QR-flow is bedoeld voor **verbruiksmaterialen die regelmatig bijgevuld
+moeten worden**. Vaste inventaris blijft buiten deze flow.
 
 ## 1. Bakjes voorbereiden
 
-1. **Kies bakjes** die op de werkbank passen (bijv. transportbakjes met deksel).
-2. **Eén onderdeel per bakje.** Gemengde bakjes leiden tot verkeerde bestellingen.
-3. **Ethetteertiket op de zijkant** met de categorienaam uit `docs/Parts.md`
-   (bijv. "Weerstanden 1K — B303-002"). Zo vindt iemand het bakje terug,
-   ook zonder de QR te scannen.
-4. **Vul het bakje** met het materiaal en sluit het deksel.
+1. **Kies bakjes** die in de oranje kast passen (transportbakjes met deksel).
+2. **Eén onderdeel per bakje** — gemengde bakjes leiden tot verkeerde
+   bestellingen.
+3. **Schrijf de naam op het deksel of de zijkant** van het bakje. Dit is om
+   het bakje te kunnen vinden; de QR is om te bestellen.
+4. **Vul het bakje** en sluit het deksel.
 
-## 2. QR-codes printen
+## 2. QR-stickers printen en plakken
 
-Gebruik het bestaande script om per onderdeel een QR-label te maken:
+1. Genereer de QR per onderdeel met het bestaande script:
 
-```bash
-python scripts/generate_qr.py --base-url https://<QR_BIND_IP>:8443
-```
+   ```bash
+   python scripts/generate_qr.py --base-url https://<QR_BIND_IP>:8443
+   ```
 
-- Dit genereert labels als PNG (of A4-vellen) met daarin de URL
-  `https://<QR_BIND_IP>:8443/onderdeel/<IPN>` — bijvoorbeeld
-  `/onderdeel/B303-002` voor de 1K-weerstanden.
-- Print op **waterbestendig papier of vinyllabels** en lamineer indien mogelijk:
-  bakken worden verplaatst, gewist en kunnen morsen van soldeer e.d.
-- **Geen credentials in de QR** — de code bevat alleen de URL. De app vraagt
-  zelf inloggen (HTTP Basic) op het telefoon­scherm.
+   De code bevat de URL `https://<QR_BIND_IP>:8443/onderdeel/<IPN>`,
+   bijvoorbeeld `/onderdeel/B303-002` voor de 1K-weerstanden.
 
-## 3. Labels aanbrengen
+2. Print op **stickers**.
+3. **Plak de sticker op de achterkant van het bakje**, op een vaste plek —
+   kies één positie voor alle bakjes, zodat gebruikers weten waar te kijken.
+4. Zet onder de sticker de **IPN** (bijv. `B303-002`): is de sticker
+   beschadigd, dan is de IPN de reserve om het onderdeel in InvenTree te zoeken.
+5. Geen credentials in de QR — de code bevat alleen de URL. De app vraagt
+   zelf inloggen op het telefoonscherm.
 
-- **Plak de QR op het deksel**, rechtsonder of linksonder — kies één plek en
-  houd die aan voor álle bakjes — dan weten gebruikers waar te kijken).
-- Zet eronder in kleine letters de **IPN** (bijv. `B303-002`) en de
-  **onderdeelnaam**. Zo werkt het zelfs als de QR beschadigd raakt:
-  dan nog handmatig zoeken in InvenTree met de IPN als externe sleutel.
-- Laat het **ethetteertiket aan de zijkant** zitten (stap 1). Die twee
-  labels hebben verschillende doelen: zijkant = vinden, deksel = bestellen.
+## 3. Gebruik in de les
 
-## 4. Gebruik op de werkbank
-
-Wat een leerling/doctoraad doet:
-
-1. **Bakje leeg of bijna leeg?** → telefoon pakken, QR op het deksel scannen.
-2. De webapp opent de pagina van dat onderdeel en toont:
-   naam, SKU, leverancier (Farnell), de bestellijst en het huidige aantal.
-3. **Meld aan** met het leerkracht­/werkbankaccount (HTTP Basic).
-4. **Controleren en bevestigen**: de app toont wat er bijgezet wordt
+1. **Bakje leeg of bijna leeg?** → telefoon pakken, QR op de achterkant scannen.
+2. De webapp toont: naam, SKU, leverancier (Farnell), bestellijst en aantal.
+3. **Meld aan** met het leerkracht-/werkbankaccount (HTTP Basic).
+4. **Controleren en bevestigen**: de app toont wat erbij komt
    (`QR_QUANTITY` eenheden, in veelvouden van de Farnell-verpakking).
    Eén tap op "Bevestigen" en de bestelregel staat op de PO.
-5. **Bestaande regels worden nooit verhoogd** — als het onderdeel al op de
-   lijst staat, ziet de gebruiker dat en hoeft er niets te gebeuren.
+5. **Bestaande regels worden nooit verhoogd** — staat het onderdeel al op de
+   lijst, dan hoeft er niets te gebeuren.
 
 Wat er **niet** gebeurt:
 
-- Scannen alleen (GET) verandert niets — pas bevestigen (POST) schrijft.
+- Scannen alleen verandert niets — pas bevestigen schrijft.
 - De PO-status verandert niet; de app voegt alleen regels toe.
-- Er wordt nooit rechtstreeks bij Farnell besteld; de bestellijst blijft in
-  InvenTree voor de beheerder om te orderen.
+- Er wordt nooit rechtstreeks bij Farnell besteld; de lijst blijft in
+  InvenTree voor de beheerder.
 
-## 5. Beheer — van bestellijst naar voorraad
+## 4. Beheer — van bestellijst naar voorraad
 
-De beheerder (draait op de VM):
+De beheerder:
 
 1. Controleert de openstaande PO (`PO-0001`) in InvenTree.
-2. Ordert de regels bij Farnell (of batcht ze tot één bestelling).
-3. Werkte het binnenkomende materiaal uit en **vult bakjes bij**.
-4. Controleert of de hoeveelheid in het bakje klopt met de bestelde
-   verpakkingen (`pack_quantity` per onderdeel, zie
+2. Ordert de regels bij Farnell.
+3. Werkt het binnenkomende materiaal uit en **vult de bakjes in de oranje
+   kast bij**.
+4. Controleert of de voorraad in het bakje klopt met de bestelde
+   verpakkingen (`pack_quantity`, zie
    [docs/component_verification.md](component_verification.md)).
 
-## 6. Bakjes en labels beheren
+## 5. Onderhoud
 
 | Situatie | Actie |
 | --- | --- |
-| Bakje volledig leeg | QR blijft zitten; scannen meldt "staat al op de bestellijst" tot er weer voorraad is |
-| QR beschadigd | Nieuw label printen met hetzelfde script; IPN op de zijkant blijft de reserve-optie |
+| Bakje volledig leeg | QR blijft; scannen meldt "staat al op de bestellijst" tot er weer voorraad is |
+| QR-sticker beschadigd | Nieuwe sticker printen met hetzelfde script; IPN op het bakje blijft de reserve |
 | Onderdeel hernoemd/verplaatst | IPN verandert niet — de QR-URL blijft geldig |
 | Nieuw onderdeel | Eerst aanmaken in InvenTree (met IPN), dan `generate_qr.py` draaien |
 | Verkeerd onderdeel besteld | Beheerder verwijdert de regel handmatig in de PO; de app verwijdert nooit regels |
 
-## 7. Vereisten op het netwerk
+## 6. Netwerkvereisten
 
-- De telefoon moet op het **VIVES wifi/VLAN** zitten en de VM kunnen
-  bereiken op **TCP 8443** (zie [docs/qr_vm_dry_run.md](qr_vm_dry_run.md)).
-- De **CA-root.crt** van de QR-proxy moet op de telefoon geïnstalleerd zijn
-  (zie VM-dry-run document, sectie HTTPS).
-- Eén gedeelde SQLite-database waar de reserveringsloketten in staan;
-  geen replicas met eigen databases (zie
+- De telefoon moet op het **VIVES wifi/VLAN** zitten en de VM bereiken op
+  **TCP 8443** (zie [docs/qr_vm_dry_run.md](qr_vm_dry_run.md)).
+- De **CA-root.crt** van de QR-proxy moet op de telefoon geïnstalleerd zijn.
+- De app gebruikt één gedeelde SQLite-database (zie
   [docs/qr_order_system.md](qr_order_system.md)).
 
-## 8. Praktische tips uit de lespraktijk
+## 7. Praktische tips
 
-- **Print 2 labels per bakje**: één op het deksel (scannen) en één als
-  reserve in de bak (bij beschadiging).
-- **Nummer de bakjes** (B303 bak 1, 2, 3 …) en leg een foto van de
-  werkbank-indeling bij de docent — scannen lost "welk bakje" niet op.
+- **Test het scan-afstand** met de test-telefoon voordat de stickers geplakt
+  worden; houd de telefoon circa 10–20 cm van de achterkant.
 - **Dry-run eerst**: tot de live-test expliciet is goedgekeurd staat de app
-  vast in `QR_DRY_RUN=true`; scannen en bevestigen schrijven dan niets
-  nieuws in InvenTree (alleen GETs). Schakel live pas in na
-  expliciete instemming van de docent (zie `docs/qr_order_system.md`).
-- **Telemoedel vermijden**: leerlingen scannen niet "ter info"; de app
-  toont altijd wat er gebeurt vóór de bevestiging, dus oneigenlijk gebruik
-  is beperkt tot één extra bestelregel.
+  vast in `QR_DRY_RUN=true`; scannen en bevestigen schrijven dan niets in
+  InvenTree. Schakel live pas in na instemming van de docent (zie
+  `docs/qr_order_system.md`).
