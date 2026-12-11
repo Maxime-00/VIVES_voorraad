@@ -42,9 +42,9 @@ services:
     image: caddy:2-alpine
     restart: unless-stopped
     ports:
-      - "${QR_BIND_IP:-10.20.225.77}:8443:8443"
+      - "${QR_BIND_IP:-127.0.0.1}:8443:8443"
     environment:
-      QR_BIND_IP: ${QR_BIND_IP:-10.20.225.77}
+      QR_BIND_IP: ${QR_BIND_IP:-127.0.0.1}
     volumes:
       - ./deploy/Caddyfile.qr:/etc/caddy/Caddyfile:ro
       - qr-caddy-data:/data

@@ -5,13 +5,15 @@ import logging
 import os
 import re
 import sqlite3
-from dataclasses import dataclass
 from contextlib import contextmanager
+from dataclasses import dataclass
+from decimal import Decimal, DecimalException
+from http.client import HTTPException as HTTPTransportError
 from pathlib import Path
 from urllib.parse import urlencode, urljoin
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from scripts.import_components import API, ImportFailure, ROOT, load_env
@@ -78,8 +80,13 @@ def verify_schema(schema):
         doc = json.loads(schema.read_text(encoding='utf-8-sig'))
         operation = doc['paths']['/api/order/po-line/']['post']
         model = operation['requestBody']['content']['application/json']['schema']
+        seen = set()
         while '$ref' in model:
-            model = doc['components']['schemas'][model['$ref'].split('/')[-1]]
+            ref = model['$ref']
+            if not isinstance(ref, str) or not ref.startswith('#/components/schemas/') or ref in seen:
+                raise ValueError
+            seen.add(ref)
+            model = doc['components']['schemas'][ref.split('/')[-1]]
         fields = model['properties']
         expected = {'order': 'integer', 'part': 'integer', 'quantity': 'number', 'merge_items': 'boolean'}
         if any(fields[k].get('type') != v or fields[k].get('readOnly') for k, v in expected.items()):
@@ -87,7 +94,7 @@ def verify_schema(schema):
         for path in ('/api/order/po/{id}/', '/api/order/po-line/', '/api/part/', '/api/company/part/', '/api/company/'):
             if 'get' not in doc['paths'][path]:
                 raise ValueError
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         raise HTTPException(503, 'Live aanvragen geblokkeerd: OpenAPI-contract wijkt af.') from None
 
 
@@ -126,16 +133,40 @@ class Orders:
                  if s['part'] == part['pk'] and s['supplier'] == supplier['pk'] and s.get('SKU') and s.get('active', True)]
         if len(links) != 1:
             raise HTTPException(409, 'Geen unieke geldige Farnell SupplierPart; bestellen geblokkeerd.')
+        return part, links[0], self.pending_po(supplier['pk'])
+
+    def pending_po(self, supplier_pk):
         po = self.client.request('GET', f'order/po/{self.settings.po}/')
-        if po.get('status') != 10 or po.get('supplier') != supplier['pk']:
+        if po.get('pk') != self.settings.po or po.get('status') != 10 or po.get('supplier') != supplier_pk:
             raise HTTPException(409, 'Bestellijst moet Pending zijn en bij Farnell horen.')
-        return part, links[0], po
+        return po
+
+    def pack_count(self, link):
+        # InvenTree stores PO line quantities in packs and exposes the pack size in base units.
+        size = link.get('pack_quantity_native', link.get('pack_quantity'))
+        try:
+            pack_size = Decimal(1) if size == '' else Decimal(str(size))
+            if not pack_size.is_finite() or pack_size <= 0:
+                raise ValueError
+            packs, remainder = divmod(Decimal(self.settings.quantity), pack_size)
+        except (DecimalException, ValueError):
+            raise HTTPException(409, 'Ongeldige Farnell-verpakkingsgrootte in InvenTree.') from None
+        if remainder:
+            raise HTTPException(409, 'Het ingestelde aantal past niet in volledige Farnell-verpakkingen.')
+        return int(packs)
+
+    def existing_line(self, part, link):
+        lines = self.client.rows('order/po-line/?' + urlencode({'order': self.settings.po, 'limit': 100}))
+        return any(line.get('order') == self.settings.po
+                   and (line.get('part') == link['pk'] or line.get('internal_part') == part['pk'])
+                   for line in lines)
 
     def submit(self, ipn):
         part, link, po = self.resolve(ipn)
-        lines = self.client.rows('order/po-line/?' + urlencode({'order': self.settings.po, 'limit': 100}))
-        if any(line.get('order') == self.settings.po and (line.get('part') == link['pk'] or line.get('internal_part') == part['pk']) for line in lines):
-            return {'message': 'Dit onderdeel staat al op de bestellijst.', 'state': 'existing'}
+        existing = {'message': 'Dit onderdeel staat al op de bestellijst.', 'state': 'existing'}
+        if self.existing_line(part, link):
+            return existing
+        packs = self.pack_count(link)
         if self.settings.dry_run:
             log.info('QR dry-run voltooid; geen InvenTree-wijzigingen')
             return {'message': 'Dry-run geslaagd. Er is geen bestelregel toegevoegd.', 'state': 'dry-run', 'quantity': self.settings.quantity}
@@ -145,20 +176,29 @@ class Orders:
             with self.db() as db:
                 db.execute('INSERT INTO requests VALUES (?, ?, ?)', (self.settings.po, part['pk'], 'reserved'))
         except sqlite3.IntegrityError:
-            return {'message': 'Aanvraag al verwerkt of in behandeling. Bij twijfel: beheerder laten controleren.', 'state': 'reserved'}
+            return {'message': 'Er is al een aanvraag geregistreerd. Laat de beheerder zo nodig de bestellijst controleren.', 'state': 'reserved'}
+        write_started = False
         try:
-            # Recheck immediately before writing, without modifying PO status.
-            current = self.client.request('GET', f'order/po/{self.settings.po}/')
-            if current.get('status') != 10 or current.get('supplier') != po['supplier']:
-                raise ImportFailure('Bestellijst gewijzigd')
-            self.client.request('POST', 'order/po-line/', {'order': self.settings.po, 'part': link['pk'],
-                                'quantity': self.settings.quantity, 'merge_items': False})
-        except Exception:
-            log.warning('QR-aanvraag vereist handmatige controle')
-            raise HTTPException(502, 'Uitkomst onzeker of aanvraag mislukt. Niet opnieuw verzonden; neem contact op met de beheerder.') from None
+            if self.existing_line(part, link):
+                return existing
+            self.pending_po(po['supplier'])
+            write_started = True
+            try:
+                line = self.client.request('POST', 'order/po-line/', {
+                    'order': self.settings.po, 'part': link['pk'], 'quantity': packs, 'merge_items': False,
+                })
+                if not isinstance(line, dict) or not line.get('pk'):
+                    raise ImportFailure('InvenTree bevestigt geen nieuwe bestelregel')
+            except (ImportFailure, OSError, HTTPTransportError):
+                log.warning('QR-aanvraag vereist handmatige controle')
+                raise HTTPException(502, 'De uitkomst van de aanvraag is onzeker. Laat de beheerder de bestellijst controleren.') from None
+        finally:
+            if not write_started:
+                with self.db() as db:
+                    db.execute('DELETE FROM requests WHERE po=? AND part=?', (self.settings.po, part['pk']))
         with self.db() as db:
             db.execute('UPDATE requests SET state=? WHERE po=? AND part=?', ('sent', self.settings.po, part['pk']))
-        return {'message': 'Aanvulling aangevraagd op de bestellijst.', 'state': 'sent'}
+        return {'message': 'Bestelregel toegevoegd aan de interne bestellijst.', 'state': 'sent'}
 
 
 def create_app(settings=None, client=None):
@@ -185,10 +225,16 @@ def create_app(settings=None, client=None):
         return response
 
     @app.exception_handler(ImportFailure)
+    @app.exception_handler(HTTPTransportError)
     async def api_error(request, exc):
-        from fastapi.responses import JSONResponse
         log.warning('InvenTree-aanroep mislukt; geen response-inhoud gelogd')
         return JSONResponse({'detail': 'InvenTree is niet beschikbaar of weigert de aanvraag.'}, status_code=502)
+
+    @app.exception_handler(sqlite3.Error)
+    async def register_error(request, exc):
+        log.warning('QR-aanvraagregister niet beschikbaar')
+        return JSONResponse({'detail': 'Het aanvraagregister is niet beschikbaar. Laat de beheerder de bestellijst controleren.'},
+                            status_code=503)
 
     @app.get('/onderdeel/{ipn}', response_class=HTMLResponse, dependencies=[Depends(authenticate)])
     def page(ipn: str):
@@ -200,7 +246,8 @@ def create_app(settings=None, client=None):
     def details(ipn: str):
         part, link, po = orders.resolve(ipn)
         return {'name': part['name'], 'description': part['description'], 'sku': link['SKU'],
-                'quantity': settings.quantity, 'dry_run': settings.dry_run, 'reference': po['reference']}
+                'quantity': settings.quantity, 'packs': orders.pack_count(link),
+                'dry_run': settings.dry_run, 'reference': po['reference']}
 
     @app.post('/api/onderdeel/{ipn}/aanvragen', dependencies=[Depends(authenticate)])
     def submit(ipn: str, request: Request):

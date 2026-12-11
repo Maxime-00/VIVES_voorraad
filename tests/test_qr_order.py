@@ -1,16 +1,28 @@
 import copy
 import json
 import io
+import os
 from contextlib import redirect_stdout
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import urlsplit
 from unittest.mock import patch
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from qr_order.app import Settings, Orders, Client, create_app, verify_schema
 from scripts.import_components import API, ImportFailure
+
+
+def openapi_contract():
+    paths = {path: {'get': {}} for path in ('/api/order/po/{id}/', '/api/order/po-line/',
+             '/api/part/', '/api/company/part/', '/api/company/')}
+    paths['/api/order/po-line/']['post'] = {'requestBody': {'content': {'application/json': {
+        'schema': {'$ref': '#/components/schemas/PurchaseOrderLineItem'}}}}}
+    fields = {'order': 'integer', 'part': 'integer', 'quantity': 'number', 'merge_items': 'boolean'}
+    return {'openapi': '3.0.3', 'paths': paths, 'components': {'schemas': {
+        'PurchaseOrderLineItem': {'properties': {key: {'type': value} for key, value in fields.items()}}}}}
 
 
 class MockInvenTree:
@@ -19,7 +31,7 @@ class MockInvenTree:
         self.lines = []
         self.status = 10
         self.supplier = 7
-        self.links = [{'pk': 8, 'part': 2, 'supplier': 7, 'SKU': '9339051', 'active': True}]
+        self.links = [{'pk': 8, 'part': 2, 'supplier': 7, 'SKU': '9339051', 'active': True, 'pack_quantity': '1'}]
         self.fail_post = False
 
     def request(self, method, path, payload=None):
@@ -57,6 +69,25 @@ class QRTests(unittest.TestCase):
         self.client = TestClient(create_app(self.settings, self.api))
         self.auth = ('teacher', 'test-password')
         self.url = '/api/onderdeel/B303-002'
+
+    def enable_live(self):
+        self.settings.dry_run = False
+        self.settings.schema = self.settings.database.with_name('openapi.json')
+        self.settings.schema.write_text(json.dumps(openapi_contract()), encoding='utf-8')
+
+    def confirm(self, client):
+        return client.post(self.url + '/aanvragen', auth=self.auth, headers={'X-QR-Confirm': 'yes'})
+
+    def test_environment_defaults_to_dry_run(self):
+        env = {'INVENTREE_SITE_URL': 'https://example.org', 'INVENTREE_API_TOKEN': 'test-token',
+               'QR_USERNAME': 'teacher', 'QR_PASSWORD': 'test-password'}
+        with patch.dict(os.environ, env, clear=True), patch('qr_order.app.load_env'):
+            self.assertTrue(Settings.from_env().dry_run)
+            os.environ['QR_DRY_RUN'] = 'false'
+            self.assertFalse(Settings.from_env().dry_run)
+            os.environ['QR_DRY_RUN'] = 'no'
+            with self.assertRaises(RuntimeError):
+                Settings.from_env()
 
     def test_authentication_required(self):
         self.assertEqual(self.client.get(self.url).status_code, 401)
@@ -122,24 +153,104 @@ class QRTests(unittest.TestCase):
         self.assertFalse(self.api.posts)
 
     def test_concurrent_live_requests_only_one_post(self):
-        self.settings.dry_run = False
-        with patch('qr_order.app.verify_schema'):
-            def submit(_):
-                return Orders(self.settings, self.api).submit('B303-002')['state']
-            with ThreadPoolExecutor(max_workers=6) as pool:
-                results = list(pool.map(submit, range(6)))
+        self.enable_live()
+        def submit(_):
+            return Orders(self.settings, self.api).submit('B303-002')['state']
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            results = list(pool.map(submit, range(6)))
         self.assertEqual(results.count('sent'), 1)
+        self.assertEqual(results.count('reserved'), 5)
         self.assertEqual(len(self.api.posts), 1)
         self.assertEqual(self.api.posts[0], {'order': 1, 'part': 8, 'quantity': 10, 'merge_items': False})
 
     def test_timeout_persists_reservation_across_restarts(self):
-        self.settings.dry_run = False
+        self.enable_live()
         self.api.fail_post = True
-        with patch('qr_order.app.verify_schema'):
-            with self.assertRaises(HTTPException):
-                Orders(self.settings, self.api).submit('B303-002')
-            self.assertEqual(Orders(self.settings, self.api).submit('B303-002')['state'], 'reserved')
+        response = self.confirm(TestClient(create_app(self.settings, self.api)))
+        self.assertEqual(response.status_code, 502)
+        self.assertIn('uitkomst', response.json()['detail'])
+        self.assertEqual(Orders(self.settings, self.api).submit('B303-002')['state'], 'reserved')
+        self.api.lines = [{'order': 1, 'part': 8}]
+        self.assertEqual(Orders(self.settings, self.api).submit('B303-002')['state'], 'existing')
         self.assertEqual(len(self.api.posts), 1)
+
+    def test_dry_run_then_live_uses_real_client_with_mocked_http(self):
+        self.assertEqual(self.confirm(self.client).json()['state'], 'dry-run')
+        self.enable_live()
+        self.api.links[0].update(pack_quantity='50 cm', pack_quantity_native=0.5)
+        transport = Client(self.settings.url, self.settings.token, read_only=False)
+
+        def upstream(request, *, timeout):
+            self.assertEqual(timeout, 30)
+            self.assertEqual(request.get_header('Authorization'), 'Token server-token')
+            self.assertTrue(request.full_url.startswith('https://example.org/api/'))
+            path = request.full_url.removeprefix(transport.base)
+            if request.get_method() == 'POST':
+                data = self.api.request('POST', path, json.loads(request.data))
+            elif urlsplit(path).query:
+                data = {'results': self.api.rows(path), 'next': None}
+            else:
+                data = self.api.request('GET', path)
+            return io.BytesIO(json.dumps(data).encode())
+
+        browser = TestClient(create_app(self.settings, transport))
+        with patch.object(transport.opener, 'open', side_effect=upstream):
+            self.assertEqual(browser.get(self.url, auth=self.auth).json()['packs'], 20)
+            self.assertEqual(browser.post(self.url + '/aanvragen', headers={'X-QR-Confirm': 'yes'}).status_code, 401)
+            self.assertEqual(browser.post(self.url + '/aanvragen', auth=self.auth).status_code, 403)
+            self.assertFalse(self.api.posts)
+            response = self.confirm(browser)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json(), {
+                'message': 'Bestelregel toegevoegd aan de interne bestellijst.', 'state': 'sent',
+            })
+            self.assertEqual(response.headers['cache-control'], 'no-store')
+        self.assertEqual(self.api.posts, [{'order': 1, 'part': 8, 'quantity': 20, 'merge_items': False}])
+
+    def test_pack_validation_blocks_writes(self):
+        self.enable_live()
+        browser = TestClient(create_app(self.settings, self.api))
+        for size in ('3', '20', '0', '-1', 'NaN', 'Infinity', 'ongeldig', None):
+            with self.subTest(size=size):
+                self.api.links[0]['pack_quantity'] = size
+                self.assertEqual(browser.get(self.url, auth=self.auth).status_code, 409)
+                self.assertEqual(self.confirm(browser).status_code, 409)
+        del self.api.links[0]['pack_quantity']
+        self.assertEqual(self.confirm(browser).status_code, 409)
+        self.assertFalse(self.api.posts)
+        self.api.links[0]['pack_quantity'] = ''
+        self.assertEqual(self.confirm(browser).json()['state'], 'sent')
+        self.assertEqual(self.api.posts[0]['quantity'], 10)
+
+    def test_prewrite_checks_release_reservation_without_a_post(self):
+        self.enable_live()
+        browser = TestClient(create_app(self.settings, self.api))
+        original = self.api.request
+        for result, status in (
+            ({'pk': 1, 'status': 20, 'supplier': 7}, 409),
+            ({'pk': 1, 'status': 10, 'supplier': 99}, 409),
+            (ImportFailure('GET timeout'), 502),
+        ):
+            with self.subTest(result=result):
+                with patch.object(self.api, 'request', side_effect=[original('GET', ''),
+                                        original('GET', 'order/po/1/'), result]):
+                    self.assertEqual(self.confirm(browser).status_code, status)
+                self.assertFalse(self.api.posts)
+        self.assertEqual(self.confirm(browser).json()['state'], 'sent')
+
+    def test_duplicate_appearing_after_reservation_is_detected_by_internal_part(self):
+        self.enable_live()
+        orders = Orders(self.settings, self.api)
+        rows = self.api.rows
+        line_reads = iter([[], [{'order': 1, 'part': 99, 'internal_part': 2}]])
+
+        def adding_line(path):
+            return next(line_reads) if path.startswith('order/po-line/?') else rows(path)
+
+        with patch.object(self.api, 'rows', side_effect=adding_line):
+            self.assertEqual(orders.submit('B303-002')['state'], 'existing')
+        self.assertFalse(self.api.posts)
+        self.assertEqual(orders.submit('B303-002')['state'], 'sent')
 
     def test_schema_rejects_missing_contract(self):
         file = self.settings.database.parent / 'schema.json'
@@ -149,16 +260,11 @@ class QRTests(unittest.TestCase):
 
     def test_vm_check_contract_and_snapshot_with_mock_api(self):
         from scripts.qr_vm_check import check
-        paths = {path: {'get': {}} for path in ('/api/order/po/{id}/', '/api/order/po-line/',
-                 '/api/part/', '/api/company/part/', '/api/company/')}
-        paths['/api/order/po-line/']['post'] = {'requestBody': {'content': {'application/json': {
-            'schema': {'properties': {key: {'type': value} for key, value in {
-                'order': 'integer', 'part': 'integer', 'quantity': 'number', 'merge_items': 'boolean'}.items()}}}}}}
         original = self.api.request
         def request(method, path, payload=None):
             if path == 'schema/?format=json':
                 self.assertEqual(method, 'GET')
-                return {'openapi': '3.0.3', 'paths': paths}
+                return openapi_contract()
             return original(method, path, payload)
         with patch.object(self.api, 'request', request), redirect_stdout(io.StringIO()) as output:
             check(self.settings, self.api)
