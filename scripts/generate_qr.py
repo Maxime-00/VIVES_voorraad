@@ -49,7 +49,7 @@ def select_parts(client, ipn=None):
     rows = client.rows('part/?' + urlencode(query))
     if ipn is None:
         matches = [row for row in rows
-                   if isinstance(row.get('IPN'), str) and row['IPN'].upper().startswith('B303-')]
+                   if isinstance(row.get('IPN'), str) and row['IPN'].upper().startswith('VIVES-')]
     else:
         matches = [row for row in rows if row.get('IPN') == ipn]
     parts = [row for row in matches if row.get('active') and valid_ipn(row['IPN'])]
@@ -149,7 +149,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description='Genereer QR-labels vanuit de InvenTree-catalogus.')
     selection = parser.add_mutually_exclusive_group(required=True)
     selection.add_argument('--ipn', help='Exacte IPN van één onderdeel')
-    selection.add_argument('--b303', action='store_true', help='Alle actieve B303-onderdelen')
+    selection.add_argument('--vives', action='store_true', help='Alle actieve VIVES-onderdelen')
     parser.add_argument('--base-url', help='HTTP(S)-origin van de QR-webapp. Standaard QR_BASE_URL.')
     parser.add_argument('--output-dir', type=Path, default=Path('data/qr-labels'))
     parser.add_argument('--pdf', type=Path, help='Maak ook een printbaar A4-blad op dit pad')

@@ -20,14 +20,14 @@ op de server. Kies een sterk leerkrachtwachtwoord. HTTP Basic beschermt alle pag
 en acties; gebruik HTTPS via de VM-reverseproxy vóór toegang vanaf telefoons.
 Geen CORS inschakelen. De POST vereist een extra bevestigingsheader tegen CSRF.
 
-Ga naar `/onderdeel/B303-002`, meld aan en bevestig. In dry-run worden alleen GETs
+Ga naar `/onderdeel/VIVES-000002`, meld aan en bevestig. In dry-run worden alleen GETs
 naar InvenTree gestuurd; er verschijnt een expliciete testmelding.
 Scannen voert nooit een POST uit. `QR_QUANTITY` telt eenheden van het interne
 onderdeel en is standaard 10. Voeg optioneel een JSON-object toe aan de bestaande
 `.env` om aantallen per exacte IPN in te stellen.
 
 ```dotenv
-QR_QUANTITIES='{"B303-002":20,"B303-004":5}'
+QR_QUANTITIES='{"VIVES-000002":20,"VIVES-000004":5}'
 ```
 
 Elke waarde moet een positief geheel getal zijn. Zowel de webapp als de
@@ -47,13 +47,13 @@ Geef de HTTPS-origin van de QR-webapp via `--base-url` of `QR_BASE_URL` op.
 De origin bevat het adres en eventueel de poort, zonder pad of inloggegevens.
 
 ```bash
-python -m scripts.generate_qr --ipn B303-002 --base-url https://jullie-qr-host.example.org
-python -m scripts.generate_qr --b303 --base-url https://jullie-qr-host.example.org
-python -m scripts.generate_qr --b303 --base-url https://jullie-qr-host.example.org --pdf data/qr-labels/b303-a4.pdf
+python -m scripts.generate_qr --ipn VIVES-000002 --base-url https://jullie-qr-host.example.org
+python -m scripts.generate_qr --vives --base-url https://jullie-qr-host.example.org
+python -m scripts.generate_qr --vives --base-url https://jullie-qr-host.example.org --pdf data/qr-labels/vives-a4.pdf
 ```
 
-`--ipn` selecteert één actief onderdeel met een exacte IPN. `--b303` selecteert
-actieve onderdelen waarvan de IPN met `B303-` begint, ook als zij in verschillende
+`--ipn` selecteert één actief onderdeel met een exacte IPN. `--vives` selecteert
+actieve onderdelen waarvan de IPN met `VIVES-` begint, ook als zij in verschillende
 InvenTree-categorieën staan. De generator schrijft PNG's naar `data/qr-labels/`
 of naar `--output-dir`. Voeg `--pdf` toe voor een A4-blad met maximaal tien
 labels per pagina. Print op ware grootte.
@@ -64,6 +64,11 @@ Het label wordt wel gemaakt. De webapp blokkeert de bestelling totdat de
 leverancierskoppeling en verpakking kloppen. QR-codes bevatten alleen de
 webapp-origin en de IPN-route. De afgedrukte labels blijven bruikbaar bij een
 nieuwe bestellijst of gewijzigde bestelhoeveelheid.
+
+Op 11 december 2026 zijn de artikelcodes omgezet naar `VIVES-000001` tot en met
+`VIVES-000050`. Genereer labels opnieuw met `--vives`; eerder geprinte labels met
+een B303-artikelcode verwijzen naar een vervallen IPN. Lokaalnamen B303 en A308
+zijn afzonderlijke voorraadlocaties en maken geen deel uit van de IPN.
 
 ## OpenAPI v570 en eerste live test
 
@@ -79,7 +84,7 @@ Nog nodig voor de eerste live test:
 1. Exporteer/review het echte v570-schema en configureer `QR_OPENAPI_FILE`.
 2. Host de app achter HTTPS; stel credentials en een permanent lokaal SQLite-pad in
    met `QR_DATABASE`. Mount deze directory persistent bij eventuele containerhosting.
-3. Voer met `QR_DRY_RUN=true` een scan en bevestiging uit voor B303-002. Controleer
+3. Voer met `QR_DRY_RUN=true` een scan en bevestiging uit voor VIVES-000002. Controleer
    naam, SKU 9339051, PO-0001, Farnell, Pending en bestemming B303 in InvenTree.
 4. Schakel schrijven pas in na expliciete toestemming. Voor Docker Compose zijn
    zowel de override `-f docker-compose.yml -f deploy/compose.qr-live.yml` als

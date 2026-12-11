@@ -73,7 +73,7 @@ class FakeAPI:
 
 class ImportTests(unittest.TestCase):
     def setUp(self):
-        self.rows = read_rows(ROOT / 'data/b303_components.csv')
+        self.rows = read_rows(ROOT / 'data/vives_components.csv')
         self.output = redirect_stdout(io.StringIO())
         self.output.__enter__()
         self.addCleanup(self.output.__exit__, None, None, None)
@@ -88,10 +88,10 @@ class ImportTests(unittest.TestCase):
             return read_rows(path)
 
     def test_catalogue(self):
-        self.assertEqual(len(self.rows), 10)
+        self.assertEqual(len(self.rows), 50)
 
     def test_bad_csv(self):
-        for change in ({'ipn': ''}, {'verified': 'yes'}, {'pack_quantity': 'NaN'},
+        for change in ({'ipn': ''}, {'category': 'Electronics//Weerstanden'}, {'verified': 'yes'}, {'pack_quantity': 'NaN'},
                        {'pack_quantity': '-2'}, {'product_url': 'https://example.org'},
                        {'manufacturer': ''}, {'verified': 'false'}):
             with self.subTest(change=change), self.assertRaises(ImportFailure):
@@ -111,8 +111,19 @@ class ImportTests(unittest.TestCase):
         count = api.posts
         Importer(api, True).run(self.rows)
         self.assertEqual(api.posts, count)
-        self.assertEqual(len(api.rows['part']), 10)
-        self.assertEqual(len(api.rows['supplier']), 9)
+        self.assertEqual(len(api.rows['part']), 50)
+        self.assertEqual(len(api.rows['supplier']), 12)
+
+    def test_existing_nested_category_is_reused(self):
+        api = FakeAPI()
+        api.rows['category'] = [
+            {'pk': 100, 'name': 'Electronics', 'parent': None},
+            {'pk': 101, 'name': 'Elektronische componenten', 'parent': 100},
+            {'pk': 102, 'name': 'Weerstanden', 'parent': 101},
+        ]
+        Importer(api, True).run(self.rows[:1])
+        self.assertEqual(len(api.rows['category']), 3)
+        self.assertEqual(api.rows['part'][0]['category'], 102)
 
     def test_dry_run_no_writes(self):
         api = FakeAPI()

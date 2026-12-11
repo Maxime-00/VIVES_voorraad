@@ -52,7 +52,7 @@ class MockInvenTree:
 
     def rows(self, path):
         if path.startswith('part/?'):
-            return [{'pk': 2, 'IPN': 'B303-002', 'name': 'Resistor 1K', 'description': '1 kohm', 'active': True}]
+            return [{'pk': 2, 'IPN': 'VIVES-000002', 'name': 'Resistor 1K', 'description': '1 kohm', 'active': True}]
         if path.startswith('company/?'):
             return [{'pk': 7, 'name': 'Farnell', 'active': True, 'is_supplier': True}]
         if path.startswith('company/part/?'):
@@ -70,7 +70,7 @@ class QRTests(unittest.TestCase):
         self.api = MockInvenTree()
         self.client = TestClient(create_app(self.settings, self.api))
         self.auth = ('teacher', 'test-password')
-        self.url = '/api/onderdeel/B303-002'
+        self.url = '/api/onderdeel/VIVES-000002'
 
     def enable_live(self):
         self.settings.dry_run = False
@@ -97,18 +97,18 @@ class QRTests(unittest.TestCase):
         with patch.dict(os.environ, env, clear=True), patch('qr_order.app.load_env'):
             self.assertEqual(Settings.from_env().quantity, 10)
             self.assertEqual(Settings.from_env().quantities, {})
-            os.environ.update(QR_QUANTITY='15', QR_QUANTITIES='{"B303-002": 20}')
+            os.environ.update(QR_QUANTITY='15', QR_QUANTITIES='{"VIVES-000002": 20}')
             settings = Settings.from_env()
             self.assertEqual(settings.quantity, 15)
-            self.assertEqual(settings.quantities, {'B303-002': 20})
-            for config in ('[]', '{', '{"a/b":10}', '{"B303-002":0}', '{"B303-002":-1}',
-                           '{"B303-002":10.2}', '{"B303-002":"10"}', '{"B303-002":true}'):
+            self.assertEqual(settings.quantities, {'VIVES-000002': 20})
+            for config in ('[]', '{', '{"a/b":10}', '{"VIVES-000002":0}', '{"VIVES-000002":-1}',
+                           '{"VIVES-000002":10.2}', '{"VIVES-000002":"10"}', '{"VIVES-000002":true}'):
                 with self.subTest(config=config), patch.dict(os.environ, QR_QUANTITIES=config):
                     with self.assertRaisesRegex(ValueError, 'QR_QUANTITIES'):
                         Settings.from_env()
 
     def test_details_dry_run_and_live_write_use_component_override(self):
-        self.settings.quantities = {'B303-002': 20}
+        self.settings.quantities = {'VIVES-000002': 20}
         self.api.links[0]['pack_quantity'] = '5'
         data = self.client.get(self.url, auth=self.auth).json()
         self.assertEqual((data['quantity'], data['packs']), (20, 4))
@@ -121,13 +121,13 @@ class QRTests(unittest.TestCase):
         self.enable_live()
         self.api.fail_post = True
         with self.assertRaises(HTTPException):
-            Orders(self.settings, self.api).submit('B303-002')
+            Orders(self.settings, self.api).submit('VIVES-000002')
         self.api.fail_post = False
         next_po = replace(self.settings, po=2)
         future = Orders(next_po, self.api)
-        self.assertEqual(future.submit('B303-002')['state'], 'sent')
-        self.assertEqual(future.submit('B303-002')['state'], 'reserved')
-        self.assertEqual(Orders(self.settings, self.api).submit('B303-002')['state'], 'reserved')
+        self.assertEqual(future.submit('VIVES-000002')['state'], 'sent')
+        self.assertEqual(future.submit('VIVES-000002')['state'], 'reserved')
+        self.assertEqual(Orders(self.settings, self.api).submit('VIVES-000002')['state'], 'reserved')
         self.assertEqual([post['order'] for post in self.api.posts], [1, 2])
 
     def test_authentication_required(self):
@@ -155,7 +155,7 @@ class QRTests(unittest.TestCase):
             return {'results': self.api.rows(path), 'next': None}
         with patch.object(API, 'request', upstream):
             browser = TestClient(create_app(self.settings, Client('https://example.org', 'test-token')))
-            self.assertEqual(browser.get('/onderdeel/B303-002', auth=self.auth).status_code, 200)
+            self.assertEqual(browser.get('/onderdeel/VIVES-000002', auth=self.auth).status_code, 200)
             self.assertEqual(browser.get(self.url, auth=self.auth).json()['sku'], '9339051')
             self.assertEqual(browser.post(self.url + '/aanvragen', auth=self.auth,
                                          headers={'X-QR-Confirm': 'yes'}).json()['state'], 'dry-run')
@@ -163,7 +163,7 @@ class QRTests(unittest.TestCase):
         self.assertTrue(all(method == 'GET' for method, _ in calls))
 
     def test_scan_and_details_never_write(self):
-        self.assertEqual(self.client.get('/onderdeel/B303-002', auth=self.auth).status_code, 200)
+        self.assertEqual(self.client.get('/onderdeel/VIVES-000002', auth=self.auth).status_code, 200)
         response = self.client.get(self.url, auth=self.auth)
         self.assertEqual(response.json()['sku'], '9339051')
         self.assertNotIn('server-token', response.text)
@@ -177,26 +177,26 @@ class QRTests(unittest.TestCase):
 
     def test_existing_line_no_write(self):
         self.api.lines = [{'order': 1, 'part': 8}]
-        self.assertEqual(Orders(self.settings, self.api).submit('B303-002')['state'], 'existing')
+        self.assertEqual(Orders(self.settings, self.api).submit('VIVES-000002')['state'], 'existing')
         self.assertFalse(self.api.posts)
 
     def test_invalid_po_or_link_blocked(self):
         for status, supplier, links in [(20, 7, self.api.links), (10, 99, self.api.links), (10, 7, []), (10, 7, self.api.links * 2)]:
             self.api.status, self.api.supplier, self.api.links = status, supplier, links
             with self.assertRaises(HTTPException):
-                Orders(self.settings, self.api).submit('B303-002')
+                Orders(self.settings, self.api).submit('VIVES-000002')
         self.assertFalse(self.api.posts)
 
     def test_schema_required_for_live_mode(self):
         self.settings.dry_run = False
         with self.assertRaises(HTTPException):
-            Orders(self.settings, self.api).submit('B303-002')
+            Orders(self.settings, self.api).submit('VIVES-000002')
         self.assertFalse(self.api.posts)
 
     def test_concurrent_live_requests_only_one_post(self):
         self.enable_live()
         def submit(_):
-            return Orders(self.settings, self.api).submit('B303-002')['state']
+            return Orders(self.settings, self.api).submit('VIVES-000002')['state']
         with ThreadPoolExecutor(max_workers=6) as pool:
             results = list(pool.map(submit, range(6)))
         self.assertEqual(results.count('sent'), 1)
@@ -210,9 +210,9 @@ class QRTests(unittest.TestCase):
         response = self.confirm(TestClient(create_app(self.settings, self.api)))
         self.assertEqual(response.status_code, 502)
         self.assertIn('uitkomst', response.json()['detail'])
-        self.assertEqual(Orders(self.settings, self.api).submit('B303-002')['state'], 'reserved')
+        self.assertEqual(Orders(self.settings, self.api).submit('VIVES-000002')['state'], 'reserved')
         self.api.lines = [{'order': 1, 'part': 8}]
-        self.assertEqual(Orders(self.settings, self.api).submit('B303-002')['state'], 'existing')
+        self.assertEqual(Orders(self.settings, self.api).submit('VIVES-000002')['state'], 'existing')
         self.assertEqual(len(self.api.posts), 1)
 
     def test_dry_run_then_live_uses_real_client_with_mocked_http(self):
@@ -289,9 +289,9 @@ class QRTests(unittest.TestCase):
             return next(line_reads) if path.startswith('order/po-line/?') else rows(path)
 
         with patch.object(self.api, 'rows', side_effect=adding_line):
-            self.assertEqual(orders.submit('B303-002')['state'], 'existing')
+            self.assertEqual(orders.submit('VIVES-000002')['state'], 'existing')
         self.assertFalse(self.api.posts)
-        self.assertEqual(orders.submit('B303-002')['state'], 'sent')
+        self.assertEqual(orders.submit('VIVES-000002')['state'], 'sent')
 
     def test_schema_rejects_missing_contract(self):
         file = self.settings.database.parent / 'schema.json'

@@ -65,6 +65,8 @@ def read_rows(path):
             row = {k: v.strip() for k, v in raw.items()}
             if any(not row[k] for k in ('ipn', 'name', 'description', 'category')):
                 raise ImportFailure(f'CSV rij {number}: verplicht veld leeg')
+            if any(not segment.strip() for segment in row['category'].split('/')):
+                raise ImportFailure(f'CSV rij {number}: ongeldig categoriepad')
             if row['ipn'] in ipns or (row['sku'] and row['sku'] in skus):
                 raise ImportFailure(f'CSV rij {number}: dubbele IPN of SKU')
             ipns.add(row['ipn'])
@@ -242,7 +244,12 @@ class Importer:
         company = self.ensure('company', {'name': 'Farnell'}, {'name': 'Farnell', 'website': 'https://be.farnell.com', 'is_supplier': True, 'active': True})
         # Company identity is case-insensitive to avoid a second Farnell record.
         for row in rows:
-            cat = self.ensure('category', {'name': row['category'], 'parent': root}, {'name': row['category'], 'parent': root})
+            segments = [segment.strip() for segment in row['category'].split('/')]
+            if segments[0] == 'Electronics':
+                segments = segments[1:]
+            cat = root
+            for name in segments:
+                cat = self.ensure('category', {'name': name, 'parent': cat}, {'name': name, 'parent': cat})
             part = self.ensure('part', {'IPN': row['ipn']}, {'IPN': row['ipn'], 'name': row['name'], 'description': row['description'], 'category': cat, 'purchaseable': True, 'component': True, 'active': True})
             if not row['sku']:
                 print(f'SKIP SupplierPart {row["ipn"]}: SKU nog niet geverifieerd')
@@ -252,7 +259,7 @@ class Importer:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--csv', type=Path, default=ROOT / 'data/b303_components.csv')
+    parser.add_argument('--csv', type=Path, default=ROOT / 'data/vives_components.csv')
     parser.add_argument('--limit', type=int)
     parser.add_argument('--apply', action='store_true')
     parser.add_argument('--offline', action='store_true', help='Plan tegen lege catalogus, zonder API')

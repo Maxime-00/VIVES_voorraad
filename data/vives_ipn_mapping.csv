@@ -1,0 +1,51 @@
+pk,name,previous_ipn,ipn
+1,Resistor 220R,B303-001,VIVES-000001
+2,Resistor 1K,B303-002,VIVES-000002
+3,Resistor 10K,B303-003,VIVES-000003
+4,LED Red 5mm,B303-004,VIVES-000004
+5,LED Green 5mm,B303-005,VIVES-000005
+6,LED Yellow 5mm,B303-006,VIVES-000006
+7,Jumper Wires M-M,B303-007,VIVES-000007
+8,Jumper Wires M-F,B303-008,VIVES-000008
+9,Male Pin Headers,B303-009,VIVES-000009
+10,Breadboard 400,B303-010,VIVES-000010
+11,Computermonitoren,,VIVES-000011
+12,LCD-displaymodules,,VIVES-000012
+13,Toetsenborden,,VIVES-000013
+14,Computermuizen,,VIVES-000014
+15,USB Type-A naar Type-B,,VIVES-000015
+16,USB Micro-B,,VIVES-000016
+17,Overige USB-kabels,,VIVES-000017
+18,USB Micro-B met kabelverdikking,,VIVES-000018
+19,DisplayPort-kabels,,VIVES-000019
+20,HDMI-kabels,,VIVES-000020
+21,DVI-kabels,,VIVES-000021
+22,Audiokabels,,VIVES-000022
+23,Ethernetkabels,,VIVES-000023
+24,STM32L476,,VIVES-000024
+25,NUCLEO-WB55RG,,VIVES-000025
+26,Arduino Uno Rev3,,VIVES-000026
+27,Mbed LPC1768,,VIVES-000027
+28,Mbed K64F,,VIVES-000028
+29,Raspberry Pi Pico,,VIVES-000029
+30,Raspberry Pi Zero,,VIVES-000030
+31,Raspberry Pi 3,,VIVES-000031
+32,Raspberry Pi 4,,VIVES-000032
+33,Raspberry Pi 5,,VIVES-000033
+34,Overige microcontrollers en ontwikkelborden,,VIVES-000034
+35,Sensor-HATs voor Raspberry Pi,,VIVES-000035
+36,Mbed Application Boards,,VIVES-000036
+37,Pololu-modules,,VIVES-000037
+38,JOY-IT JT-POWER 2.0,,VIVES-000038
+39,HNP06-090,,VIVES-000039
+40,SONOFF KZ0501200V,,VIVES-000040
+41,Laboratoriumvoedingen,,VIVES-000041
+42,Batterijen,,VIVES-000042
+43,Laboratoriummultimeters,,VIVES-000043
+44,Oscilloscopen,,VIVES-000044
+45,Oscilloscoopprobes en meetkabels,,VIVES-000045
+46,Netwerkswitches,,VIVES-000046
+47,Routers,,VIVES-000047
+48,Soldeerbouten en soldeerstations,,VIVES-000048
+49,Soldeerdraad,,VIVES-000049
+50,Overige soldeerbenodigdheden,,VIVES-000050

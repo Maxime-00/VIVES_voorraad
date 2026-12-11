@@ -68,7 +68,7 @@ def check(settings, client):
     target = settings.database.parent / 'openapi-v570.json'
     verify_schema_document(schema)
     write_schema(target, schema)
-    part, link, po = orders.resolve('B303-002')
+    part, link, po = orders.resolve('VIVES-000002')
     if link['SKU'] != '9339051' or po['reference'] != 'PO-0001':
         raise ImportFailure('Testcomponent of PO wijkt af')
 
@@ -77,10 +77,10 @@ def check(settings, client):
         return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
     before = snapshot()
-    result = orders.submit('B303-002')
+    result = orders.submit('VIVES-000002')
     if snapshot() != before:
         raise ImportFailure('PO of regels gewijzigd tijdens controle; onderzoek externe schrijvers')
-    print('PASS: v570-contract, B303-002, SKU, PO en dry-run; PO-snapshot ongewijzigd; status=' + result['state'])
+    print('PASS: v570-contract, VIVES-000002, SKU, PO en dry-run; PO-snapshot ongewijzigd; status=' + result['state'])
 
 
 def main():

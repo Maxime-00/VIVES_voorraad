@@ -50,7 +50,7 @@ VIVES_voorraad/
 ├── requirements.txt
 ├── inventree_qr_api.py
 ├── data/
-│   └── b303_components.csv
+│   └── vives_components.csv
 ├── scripts/
 │   └── import_components.py
 ├── tests/
@@ -65,7 +65,7 @@ VIVES_voorraad/
             └── stm32-nucleo-wb55rg-ontwikkelborden.png
 ```
 
-## Componentenimport B303
+## Componentenimport VIVES
 
 Bij API-fouten toont het script de methode, het endpoint, de HTTP-status en een
 vaste, veilige classificatie van de response. Met `--verbose` zie je ook geslaagde
@@ -105,13 +105,22 @@ python -m pip install -r requirements-labels.txt
 python -m unittest discover -s tests -v
 ```
 
-Met `--csv pad/naar/catalogus.csv` kan een ander lokaal worden geïmporteerd.
+Met `--csv pad/naar/catalogus.csv` kan een andere catalogus worden geïmporteerd.
 De volledige CSV wordt gevalideerd vóór `--limit` wordt toegepast.
-UTF-8, komma als scheidingsteken; SKU en IPN blijven tekst. De tien Parts
-worden onder Electronics aangemaakt. Farnell is een actieve Company met
+UTF-8, komma als scheidingsteken; SKU en IPN blijven tekst. De 50 Parts in
+`data/vives_components.csv` hebben IPN's `VIVES-000001` t/m `VIVES-000050`.
+De kolom `category` bevat het volledige categoriepad onder Electronics;
+de importer hergebruikt of maakt elke laag van dat pad. Farnell is een actieve Company met
 `is_supplier=true`; alleen geverifieerde SKU's krijgen een SupplierPart.
 Fabrikant/MPN blijven in de CSV en in de SupplierPart-beschrijving bewaard.
-Er worden geen aparte ManufacturerParts aangemaakt.
+De CSV-importer maakt geen aparte ManufacturerParts of barcodekoppelingen aan.
+De aanvullende kolommen `ean`, `identification_status` en `farnell_candidate`
+dienen als exportgegevens. Bij de VM-migratie op 11 december 2026 zijn wel
+15 ManufacturerParts en twee EAN-koppelingen aangemaakt. De negen bestaande
+Farnell SupplierParts zijn behouden en drie modelmatches zijn toegevoegd.
+De lege voorraadlocaties B303 en A308 zijn onafhankelijk van de artikelcodes.
+Zie [Parts.md](docs/Parts.md) voor de huidige indeling en
+`data/vives_ipn_mapping.csv` voor de overgang van oude naar nieuwe IPN's.
 
 Identiteit: Part op IPN, categorie op naam + parent, Company op naam
 (hoofdletterongevoelig), SupplierPart op supplier + SKU. Bestaande records worden
@@ -123,10 +132,12 @@ Alle lijstpagina's worden opgehaald om duplicaten buiten de eerste pagina te vin
 De importer verwacht API-versie 570 en controleert vóór de import de POST-velden
 via OPTIONS. Het OpenAPI-schema van jullie installatie moet nog worden gecontroleerd
 op `/api/schema/` (eventueel via de interactieve documentatie van de VM).
-Deze checkout bevat geen VM-URL/token of geëxporteerd schema; een live dry-run
-en exacte v570-verificatie zijn daarom nog niet uitgevoerd. De openbare
-[InvenTree API-documentatie](https://docs.inventree.org/en/stable/api/schema/company/)
-is als referentie gebruikt, niet als bewijs van de geïnstalleerde versie.
+Bij de VIVES-migratie op 11 december 2026 zijn de geïnstalleerde API-versie 570,
+het OpenAPI-contract en de QR-configuratie op de VM gecontroleerd. De 47 tests
+zijn geslaagd in een afzonderlijke tijdelijke Python-omgeving. De QR-routes voor
+de VIVES-IPN's zijn met GET gecontroleerd; er zijn geen bestelregels toegevoegd.
+InvenTree controleert voortaan het formaat `VIVES-` plus zes cijfers en weigert
+dubbele IPN's. De volgende vrije code is `VIVES-000051`; toekenning blijft handmatig.
 
 Voer één importer tegelijk uit. De API-aanroepen vormen geen database-transactie:
 bij een fout kunnen eerdere records al bestaan. Herstarten hergebruikt die records.

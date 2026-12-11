@@ -29,12 +29,13 @@ class LabelsTests(unittest.TestCase):
         self.addCleanup(work.cleanup)
         self.output = Path(work.name)
         self.parts = [
-            part(2, 'B303-002', 'Weerstand 1 kΩ'),
-            part(1, 'B303-001', 'Rode led'),
-            part(3, 'B303-003', active=False),
-            part(4, 'B3030-004'),
+            part(2, 'VIVES-000002', 'Weerstand 1 kΩ'),
+            part(1, 'VIVES-000001', 'Rode led'),
+            part(3, 'VIVES-000003', active=False),
+            part(4, 'VIVES0-004'),
             part(5, 'OTHER-005'),
             part(6, None),
+            part(7, 'B303-007'),
         ]
         self.links = [{'part': 2, 'supplier': 7, 'SKU': '9339051', 'pack_quantity': '5'}]
         self.client = Client('https://inventory.example.test', 'private-test-token')
@@ -68,18 +69,18 @@ class LabelsTests(unittest.TestCase):
         ):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 qr_destination(invalid, 'ANY-004')
-        for invalid in ('', '../part', 'B303/002', 'B303-002?x=1', '%2f'):
+        for invalid in ('', '../part', 'B303/002', 'VIVES-000002?x=1', '%2f'):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 qr_destination(self.base, invalid)
 
-    def test_selection_paginates_and_filters_by_exact_ipn_or_b303_prefix(self):
+    def test_selection_paginates_and_filters_by_exact_ipn_or_vives_prefix(self):
         with patch.object(API, 'request', autospec=True, side_effect=self.upstream):
-            self.assertEqual([p['IPN'] for p in select_parts(self.client)], ['B303-001', 'B303-002'])
+            self.assertEqual([p['IPN'] for p in select_parts(self.client)], ['VIVES-000001', 'VIVES-000002'])
             self.assertEqual(select_parts(self.client, 'OTHER-005'), [self.parts[4]])
-            for ipn in ('B303-00', 'B303-003', 'UNKNOWN'):
+            for ipn in ('B303-00', 'VIVES-000003', 'UNKNOWN'):
                 with self.assertRaises(ImportFailure):
                     select_parts(self.client, ipn)
-            self.parts.append(part(8, 'B303-001', active=False))
+            self.parts.append(part(8, 'VIVES-000001', active=False))
             with self.assertRaises(ImportFailure):
                 select_parts(self.client)
         self.assertIn('part/?IPN=OTHER-005&limit=100', self.calls)
@@ -89,10 +90,10 @@ class LabelsTests(unittest.TestCase):
         with patch.object(API, 'request', autospec=True, side_effect=self.upstream):
             count, warnings = generate_labels(self.client, self.base, None, self.output, pdf, 10, {})
         self.assertEqual(count, 2)
-        self.assertEqual(warnings, ['B303-001: geen unieke geldige Farnell SupplierPart.'])
-        self.assertEqual(sorted(p.name for p in self.output.glob('*.png')), ['B303-001-qr.png', 'B303-002-qr.png'])
-        expected = qrcode.make(self.base + '/onderdeel/B303-002').get_image()
-        with Image.open(self.output / 'B303-002-qr.png') as png:
+        self.assertEqual(warnings, ['VIVES-000001: geen unieke geldige Farnell SupplierPart.'])
+        self.assertEqual(sorted(p.name for p in self.output.glob('*.png')), ['VIVES-000001-qr.png', 'VIVES-000002-qr.png'])
+        expected = qrcode.make(self.base + '/onderdeel/VIVES-000002').get_image()
+        with Image.open(self.output / 'VIVES-000002-qr.png') as png:
             self.assertEqual(png.format, 'PNG')
             self.assertEqual(png.size, expected.size)
             self.assertEqual(png.tobytes(), expected.tobytes())
@@ -103,24 +104,24 @@ class LabelsTests(unittest.TestCase):
         self.assertAlmostEqual(float(sheet.mediabox.height), A4[1], places=2)
         self.assertEqual(len(sheet.images), 2)
         text = unicodedata.normalize('NFC', sheet.extract_text())
-        for expected_text in ('VIVES Technologie', 'Weerstand 1 kΩ', 'B303-001',
-                              'B303-002', 'Scan om materiaal aan te vullen'):
+        for expected_text in ('VIVES Technologie', 'Weerstand 1 kΩ', 'VIVES-000001',
+                              'VIVES-000002', 'Scan om materiaal aan te vullen'):
             self.assertIn(expected_text, text)
         self.assertNotIn('private-test-token', text)
 
     def test_cli_writes_a_second_sheet_and_reports_invalid_order_quantity(self):
-        self.parts = [part(i, f'B303-{i:03d}') for i in range(1, 12)]
+        self.parts = [part(i, f'VIVES-{i:06d}') for i in range(1, 12)]
         pdf = self.output / 'labels.pdf'
         env = {'INVENTREE_SITE_URL': 'https://inventory.example.test', 'INVENTREE_API_TOKEN': 'private-test-token',
-               'QR_BASE_URL': self.base, 'QR_QUANTITIES': json.dumps({'B303-002': 12})}
+               'QR_BASE_URL': self.base, 'QR_QUANTITIES': json.dumps({'VIVES-000002': 12})}
         with (patch.dict(os.environ, env, clear=True), patch('scripts.generate_qr.load_env'),
               patch.object(API, 'request', autospec=True, side_effect=self.upstream),
               redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as errors):
-            self.assertEqual(main(['--b303', '--output-dir', str(self.output), '--pdf', str(pdf)]), 0)
-        self.assertIn('B303-002: Het ingestelde aantal past niet', errors.getvalue())
+            self.assertEqual(main(['--vives', '--output-dir', str(self.output), '--pdf', str(pdf)]), 0)
+        self.assertIn('VIVES-000002: Het ingestelde aantal past niet', errors.getvalue())
         self.assertNotIn(env['INVENTREE_API_TOKEN'], errors.getvalue())
         pages = PdfReader(pdf).pages
         self.assertEqual(len(pages), 2)
         self.assertEqual(len(pages[0].images), 10)
         self.assertEqual(len(pages[1].images), 1)
-        self.assertIn('B303-011', pages[1].extract_text())
+        self.assertIn('VIVES-000011', pages[1].extract_text())
