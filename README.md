@@ -118,7 +118,7 @@ Bronnen, verpakking en openstaande gegevens: [verificatierapport](docs/component
 
 ## InvenTree-server (Docker)
 
-De InvenTree-server zelf draait op de Ubuntu-VM (`10.20.225.77`) als Docker-stack
+De InvenTree-server zelf draait op de Ubuntu-VM (`10.20.225.76`) als Docker-stack
 (zie `docker-compose.yml`). De componenten:
 
 | Dienst             | Image                        | Functie                                   |
@@ -130,7 +130,7 @@ De InvenTree-server zelf draait op de Ubuntu-VM (`10.20.225.77`) als Docker-stac
 | `inventree-proxy`  | `caddy:2-alpine`             | Reverse proxy; publiceert poort **8000**  |
 
 Poortstructuur: apparaten op het lokaal netwerk bereiken de server op
-`http://10.20.225.77:8000`. Caddy publiceert hostpoort 8000 en stuurt verkeer
+`http://10.20.225.76:8000`. Caddy publiceert hostpoort 8000 en stuurt verkeer
 door naar de webserver (intern poort 8000); `/static/*` en `/media/*` worden
 door Caddy rechtstreeks geserveerd (zie `Caddyfile`). De firewall van de VM
 moet poort 8000 openzetten voor lokaal netwerkverkeer.
@@ -179,3 +179,54 @@ Draaien van de app:
 ```bash
 python inventree_qr_api.py
 ```
+
+## Authentik SSO (Single Sign-On)
+
+Authentik draait als aparte Docker-stack in `authentik/` en voorziet SSO voor InvenTree.
+
+### Services
+
+| Dienst | Poort | Functie |
+| --- | --- | --- |
+| `authentik-server` | 9000 (HTTP), 9443 (HTTPS) | Authentik webserver en API |
+| `authentik-worker` | intern | Achtergrondtaken |
+| `authentik-postgresql` | intern | Database voor Authentik |
+| `authentik-oidc-client` | 8089 → 8080 | Test-client voor OIDC-flow |
+
+### Opstarten
+
+```bash
+cd authentik
+docker compose up -d
+docker compose ps
+```
+
+Wacht tot alle services gezond zijn voordat InvenTree gestart wordt.
+
+### InvenTree configuratie
+
+Voeg toe aan de root `.env`:
+
+```bash
+INVENTREE_SOCIAL_BACKENDS=allauth.socialaccount.providers.openid_connect
+INVENTREE_SOCIAL_PROVIDERS={"openid_connect": {"APPS": [{"provider_id": "authentik", "name": "Authentik", "client_id": "<CLIENT_ID>", "secret": "<CLIENT_SECRET>", "settings": {"server_url": "http://10.20.225.76:9000/application/o/inventree/", "fetch_userinfo": true}}]}}
+```
+
+Vervang `<CLIENT_ID>` en `<CLIENT_SECRET>` door de waarden uit Authentik:
+1. Log in op Authentik: `http://10.20.225.76:9000`
+2. Ga naar **Applications** → **inventree** → **Providers**
+3. Kopieer **Client ID** en **Client Secret**
+
+### Testen
+
+Test of Authentik bereikbaar is vanaf de InvenTree-server:
+
+```bash
+docker exec inventree-server python3 -c "
+import requests
+r = requests.get('http://10.20.225.76:9000/application/o/inventree/.well-known/openid-configuration', timeout=5)
+print('Status:', r.status_code)
+"
+```
+
+De OpenID configuration moet bereikbaar zijn met HTTP 200. Op de login-pagina van InvenTree (`http://10.20.225.76:8000/web/login`) verschijnt nu een "Authentik"-knop.
