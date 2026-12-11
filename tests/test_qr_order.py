@@ -312,6 +312,76 @@ class QRTests(unittest.TestCase):
         self.assertIn('PO-snapshot ongewijzigd', output.getvalue())
         self.assertFalse(self.api.posts)
 
+    def test_deploy_preflight_checks_live_configuration_with_only_gets(self):
+        from scripts.qr_vm_check import preflight
+
+        schema_path = self.settings.database.with_name('openapi-v570.json')
+        settings = replace(self.settings, po=2, dry_run=False, schema=schema_path)
+        client = Client(settings.url, settings.token)
+        expected = {
+            '': {'apiVersion': 570},
+            'schema/?format=json': openapi_contract(),
+            'user/me/roles/': {'roles': {'purchase_order': ['view', 'add']}},
+            'company/?limit=100': [{'name': 'Farnell', 'pk': 7, 'active': True, 'is_supplier': True}],
+            'order/po/2/': {'pk': 2, 'status': 10, 'supplier': 7},
+        }
+        documents = expected.copy()
+        calls = []
+
+        def request(api, method, path, payload=None):
+            self.assertEqual(method, 'GET')
+            self.assertIsNone(payload)
+            calls.append(path)
+            return documents[path]
+
+        with patch.object(API, 'request', autospec=True, side_effect=request), redirect_stdout(io.StringIO()):
+            preflight(settings, client)
+            self.assertEqual(calls, list(expected))
+            verify_schema(schema_path)
+            self.assertEqual(json.loads(schema_path.read_text(encoding='utf-8')), expected['schema/?format=json'])
+
+            for path, invalid in (
+                ('', {'apiVersion': 569}),
+                ('schema/?format=json', {}),
+                ('user/me/roles/', {'roles': {'purchase_order': ['view']}}),
+                ('company/?limit=100', []),
+                ('order/po/2/', {'pk': 2, 'status': 20, 'supplier': 7}),
+                ('order/po/2/', {'pk': 2, 'status': 10, 'supplier': 9}),
+                ('order/po/2/', {'pk': 1, 'status': 10, 'supplier': 7}),
+            ):
+                with self.subTest(path=path, invalid=invalid):
+                    documents.update(expected)
+                    documents[path] = invalid
+                    schema_path.write_text('previous export', encoding='utf-8')
+                    with self.assertRaises((ImportFailure, HTTPException)):
+                        preflight(settings, client)
+                    self.assertEqual(schema_path.read_text(encoding='utf-8'), 'previous export')
+
+            documents.update(expected)
+            custom = schema_path.with_name('custom.json')
+            with self.assertRaises(HTTPException):
+                preflight(replace(settings, schema=custom), client)
+            valid = json.dumps(expected['schema/?format=json'], indent=2)
+            custom.write_text(valid, encoding='utf-8')
+            preflight(replace(settings, schema=custom), client)
+            self.assertEqual(custom.read_text(encoding='utf-8'), valid)
+
+    def test_deploy_health_requires_expected_boolean_and_healthy_status(self):
+        from scripts.qr_vm_check import check_health
+
+        with patch('scripts.qr_vm_check.urlopen') as http, redirect_stdout(io.StringIO()):
+            for dry_run in (False, True):
+                http.return_value = io.BytesIO(json.dumps({'status': 'ok', 'dry_run': dry_run}).encode())
+                check_health(dry_run)
+            http.assert_called_with('http://127.0.0.1:8080/healthz', timeout=5)
+
+            for payload in ({'status': 'ok', 'dry_run': True}, {'status': 'ok', 'dry_run': 'false'},
+                            {'status': 'ok', 'dry_run': 0}, {'status': 'ok'}, {'status': 'error', 'dry_run': False}):
+                with self.subTest(payload=payload):
+                    http.return_value = io.BytesIO(json.dumps(payload).encode())
+                    with self.assertRaises(ImportFailure):
+                        check_health(False)
+
 
 if __name__ == '__main__':
     unittest.main()

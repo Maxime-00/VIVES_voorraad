@@ -9,6 +9,31 @@ niets naar InvenTree geschreven. De bestaande Flask-route wordt niet gebruikt.
 Voor de voorbereide Docker/HTTPS-uitrol zonder bestaande services te herstarten:
 [VM-dry-runprocedure](docs/qr_vm_dry_run.md).
 
+### Productie-uitrol van QR-web
+
+Voer vanuit de bestaande VM-checkout met hetzelfde Compose-project uit.
+InvenTree en de QR-proxy moeten al draaien. Behoud de bestaande `.env` met
+`QR_USERNAME`, `QR_PASSWORD` en een `INVENTREE_API_TOKEN` van een account dat
+bestelregels mag toevoegen. Gebruik de interne ID van de bedoelde Pending
+Farnell-bestellijst. Voor PO-0001 is dat ID 1.
+
+```bash
+bash scripts/deploy-qr.sh --po-id 1
+```
+
+Het script valideert de Compose-configuratie en controleert met GET de API-versie,
+het actuele OpenAPI-contract, het toevoegrecht en de geselecteerde bestellijst.
+Daarna vervangt het alleen `qr-web` en controleert het of `/healthz` live mode
+meldt. Bij een mislukte live start of gezondheidscontrole schakelt het terug
+naar dry-run. De bestaande volumes, inclusief het aanvraagregister, blijven in gebruik.
+[InvenTree API-rechten](https://docs.inventree.org/en/stable/api/#user-roles)
+
+Gebruik de expliciete testmodus om de webapp te herbouwen en in dry-run te starten.
+
+```bash
+bash scripts/deploy-qr.sh --dry-run
+```
+
 ## Documentatie
 
 - [Onderdelencategorieën](docs/Parts.md): categorieën voor de voorraad, met reeds bekende modellen en specificaties.

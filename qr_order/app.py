@@ -82,6 +82,13 @@ def verify_schema(schema):
         raise HTTPException(503, 'Live aanvragen geblokkeerd: OpenAPI-schema ontbreekt.')
     try:
         doc = json.loads(schema.read_text(encoding='utf-8-sig'))
+    except (OSError, ValueError):
+        raise HTTPException(503, 'Live aanvragen geblokkeerd: OpenAPI-schema onleesbaar.') from None
+    verify_schema_document(doc)
+
+
+def verify_schema_document(doc):
+    try:
         operation = doc['paths']['/api/order/po-line/']['post']
         model = operation['requestBody']['content']['application/json']['schema']
         seen = set()
@@ -98,8 +105,13 @@ def verify_schema(schema):
         for path in ('/api/order/po/{id}/', '/api/order/po-line/', '/api/part/', '/api/company/part/', '/api/company/'):
             if 'get' not in doc['paths'][path]:
                 raise ValueError
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    except (ValueError, KeyError, TypeError, AttributeError):
         raise HTTPException(503, 'Live aanvragen geblokkeerd: OpenAPI-contract wijkt af.') from None
+
+
+def verify_api_version(client):
+    if str(client.request('GET', '').get('apiVersion')) != '570':
+        raise HTTPException(503, 'InvenTree API-versie moet 570 zijn.')
 
 
 class Orders:
@@ -124,8 +136,7 @@ class Orders:
     def resolve(self, ipn):
         if not valid_ipn(ipn):
             raise HTTPException(400, 'Ongeldige onderdeelcode.')
-        if str(self.client.request('GET', '').get('apiVersion')) != '570':
-            raise HTTPException(503, 'InvenTree API-versie moet 570 zijn.')
+        verify_api_version(self.client)
         parts = [p for p in self.client.rows('part/?' + urlencode({'IPN': ipn, 'limit': 100})) if p['IPN'] == ipn]
         if len(parts) != 1 or not parts[0].get('active', False):
             raise HTTPException(404, 'Geen uniek actief onderdeel gevonden.')
