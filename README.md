@@ -40,6 +40,7 @@ bash scripts/deploy-qr.sh --dry-run
 - [VM-dry-run](docs/qr_vm_dry_run.md): Docker/HTTPS-uitrol zonder bestaande services te herstarten.
 - [Fysieke werking](docs/fysieke_werking.md): bakjes met QR-codes in de oranje kast (B303).
 - [Authentik identity-lab](docs/authentik.md): authentik-stack met OIDC-client, los van de QR-flow.
+- [AI-zoekplugin](docs/ai_search.md): InvenTree-plugin die normale zoekvragen via Qwen vertaalt naar zoektermen.
 - [Onderdelencategorieën](docs/Parts.md): categorieën voor de voorraad, met reeds bekende modellen en specificaties.
 - [Onderdeelfoto's](docs/screenshots/parts/): originele foto's met beschrijvende bestandsnamen.
 
