@@ -46,7 +46,7 @@ bash scripts/deploy-qr.sh --dry-run
 - [VM-dry-run](docs/qr_vm_dry_run.md): Docker/HTTPS-uitrol zonder bestaande services te herstarten.
 - [Fysieke werking](docs/fysieke_werking.md): bakjes met QR-codes in de oranje kast (B303).
 - [Authentik identity-lab](docs/authentik.md): authentik-stack met OIDC-client, los van de QR-flow.
-- [AI-zoekplugin](docs/ai_search.md): InvenTree-plugin die normale zoekvragen via Qwen vertaalt naar zoektermen.
+- [AI Search](docs/ai_search.md): installatie en configuratie van de InvenTree-zoekplugin met Qwen.
 - [Onderdelencategorieën](docs/Parts.md): categorieën voor de voorraad, met reeds bekende modellen en specificaties.
 - [Onderdeelfoto's](docs/screenshots/parts/): originele foto's met beschrijvende bestandsnamen.
 
@@ -214,7 +214,7 @@ automatisch `INVENTREE_SITE_URL` uit `.env` en is daardoor read-only. Om de
 URL te veranderen: `INVENTREE_SITE_URL` aanpassen in `.env` en daarna
 `docker compose up -d` draaien.
 
-Voor zoeken in gewone taal is er de optionele [VIVES AI-zoekplugin](docs/ai_search.md).
+Met **AI Search** zoek je in het InvenTree-menu naar onderdelen in gewone taal. Qwen vertaalt je vraag naar zoektermen. Elk resultaat opent rechtstreeks het tabblad **Details** van het onderdeel. Zie de [installatiehandleiding](docs/ai_search.md) om de plugin in te schakelen.
 
 ## Authentik SSO (Single Sign-On)
 
