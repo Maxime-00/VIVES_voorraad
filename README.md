@@ -10,8 +10,8 @@ voor de `VIVES-`-artikelcodes.
 
 Zie de [QR-handleiding](docs/qr_order_system.md) voor installatie, labels en
 het herhalen van de live test.
-De nieuwe app gebruikt IPN-URLs en vraagt expliciete bevestiging. Standaard wordt
-niets naar InvenTree geschreven. De bestaande Flask-route wordt niet gebruikt.
+De app gebruikt IPN-URLs en vraagt expliciete bevestiging. Standaard draait de
+app in dry-runmodus.
 De [VM-dry-runprocedure](docs/qr_vm_dry_run.md) beschrijft hoe je de test via
 Docker en HTTPS herhaalt.
 
@@ -61,11 +61,9 @@ VIVES_voorraad/
 ├── Dockerfile.qr               # Bouw van de qr-web-image
 ├── README.md
 ├── .env.example
-├── requirements.txt            # leeg; componentimport gebruikt alleen stdlib
 ├── requirements-qr.txt         # FastAPI/uvicorn/httpx/qrcode voor qr_order
 ├── requirements-labels.txt     # inclusief -r requirements-qr.txt + testdeps
-├── inventree_qr_api.py         # oude Flask-route, niet meer gebruikt
-├── qr_order/                   # nieuwe FastAPI QR-bestelapp
+├── qr_order/                   # FastAPI QR-bestelapp
 │   ├── app.py                  # factory, health, onderdeel-pagina's, POST-aanvraag
 │   ├── catalogue.py            # InvenTree-cataloguslees
 │   └── index.html
@@ -105,15 +103,12 @@ tokens niet af en converteert ze niet. Zie de officiële
 Een HTTP 400 is op zichzelf onvoldoende om authenticatie, Host-validatie of
 queryvalidatie als oorzaak aan te wijzen; gebruik de nieuwe foutmelding.
 
-Python 3.10 of hoger. Er zijn geen externe Python-packages nodig.
-`requirements.txt` is daarom leeg; het QR-/labelgedeelte gebruikt
-`requirements-qr.txt` (FastAPI, uvicorn, httpx, qrcode) via
-`requirements-labels.txt`. De Docker-image `Dockerfile.qr` installeert
-`requirements-qr.txt`.
+De importer gebruikt de standaardbibliotheek van Python 3.10 of hoger. Voor
+QR-labels en de volledige testsuite installeer je `requirements-labels.txt`.
+`Dockerfile.qr` installeert `requirements-qr.txt` voor de QR-webapp.
 
 ```bash
 python -m venv .venv
-python -m pip install -r requirements.txt
 ```
 
 Kopieer `.env.example` naar `.env` en vul `INVENTREE_SITE_URL` (VM-URL) en
@@ -219,36 +214,6 @@ URL te veranderen: `INVENTREE_SITE_URL` aanpassen in `.env` en daarna
 `docker compose up -d` draaien.
 
 Voor zoeken in gewone taal is er de optionele [VIVES AI-zoekplugin](docs/ai_search.md).
-
-## QR-bestel-app (inventree_qr_api.py)
-
-Naast de importer bevat dit project een kleine Flask-app (`inventree_qr_api.py`)
-voor het bestellen via QR-code op het telefoon. De app luistert op
-`0.0.0.0:5000`:
-
-- `GET /bestel/<part_id>` — zoekt de SupplierPart van het onderdeel op en
-  verhoogt het aantal van de bestaande regel met 1 op de openstaande
-  bestellijst (PO), of voegt een nieuwe regel toe met aantal 1. Retourneert
-  een compacte HTML-statusmelding voor het telefoonscherm.
-- `GET /health` — snelle controle of de app draait.
-
-De app leest dezelfde `INVENTREE_SITE_URL` en `INVENTREE_API_TOKEN` uit `.env`,
-plus `OPEN_PO_ID` (id van de openstaande bestellijst, standaard `1`).
-Aanroepen worden gelogd in `bestellingen.log`.
-
-In tegenstelling tot de import-componenten (puur Python-standaardbibliotheek)
-heeft deze app wél externe packages nodig. `requirements.txt` bevat die
-niet; installeer ze handmatig:
-
-```bash
-python -m pip install flask requests python-dotenv
-```
-
-Draaien van de app:
-
-```bash
-python inventree_qr_api.py
-```
 
 ## Authentik SSO (Single Sign-On)
 

@@ -4,10 +4,8 @@ De QR-app is in gebruik op de VIVES-VM. Een scan met bevestiging is geslaagd in
 dry-run. Bij de live test is een bestelregel toegevoegd in InvenTree. De
 QR-labels op de VM zijn vernieuwd voor de `VIVES-`-artikelcodes.
 
-Deze afzonderlijke FastAPI-app vervangt voor nieuwe QR-codes de oude Flask-flow.
-De bestaande `inventree_qr_api.py` en Caddyfile zijn niet gewijzigd. De optionele
+QR-labels openen de FastAPI-route `/onderdeel/<IPN>`. De optionele
 Docker-dry-runservices en HTTPS-procedure staan in [VM-dry-run](qr_vm_dry_run.md).
-**De oude `/bestel/<id>`-route schrijft bij GET. Publiceer die niet voor deze flow.**
 
 ## Lokaal starten
 
