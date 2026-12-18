@@ -11,7 +11,8 @@ async function findParts(api, query) {
                 offset: 0,
             },
         });
-        return Array.isArray(data) ? data.slice(0, pageSize) : data.results;
+        const results = Array.isArray(data) ? data : data?.results;
+        return Array.isArray(results) ? results.slice(0, pageSize) : [];
     };
 
     if (exactIPN.test(query)) {
