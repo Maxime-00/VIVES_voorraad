@@ -1,0 +1,13 @@
+# Add this override to the Compose files used by the InvenTree stack.
+services:
+  inventree-server:
+    environment:
+      INVENTREE_PLUGINS_ENABLED: 'true'
+    volumes:
+      - ./plugins/vives_ai_search:/home/inventree/data/plugins/vives_ai_search:ro
+
+  inventree-worker:
+    environment:
+      INVENTREE_PLUGINS_ENABLED: 'true'
+    volumes:
+      - ./plugins/vives_ai_search:/home/inventree/data/plugins/vives_ai_search:ro

@@ -210,6 +210,8 @@ automatisch `INVENTREE_SITE_URL` uit `.env` en is daardoor read-only. Om de
 URL te veranderen: `INVENTREE_SITE_URL` aanpassen in `.env` en daarna
 `docker compose up -d` draaien.
 
+Voor zoeken in gewone taal is er de optionele [VIVES AI-zoekplugin](docs/ai_search.md).
+
 ## QR-bestel-app (inventree_qr_api.py)
 
 Naast de importer bevat dit project een kleine Flask-app (`inventree_qr_api.py`)
