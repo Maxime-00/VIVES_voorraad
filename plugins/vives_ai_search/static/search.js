@@ -51,10 +51,10 @@ async function findParts(api, query) {
 }
 
 const statusMessage = {
-    unconfigured: 'AI is nog niet ingesteld. Je ziet de resultaten van de gewone zoekfunctie.',
-    unavailable: 'AI is tijdelijk niet beschikbaar. Je ziet de resultaten van de gewone zoekfunctie.',
-    limited: 'Je hebt in korte tijd vaak gezocht. Je ziet nu de gewone zoekresultaten.',
-    partial: 'Een deel van de zoekopdrachten is mislukt.',
+    unconfigured: 'AI is not configured. Showing standard search results.',
+    unavailable: 'AI is temporarily unavailable. Showing standard search results.',
+    limited: 'Too many requests. Showing standard search results.',
+    partial: 'Some search requests failed.',
 };
 
 function SearchPage({ api, navigate }) {
@@ -75,20 +75,20 @@ function SearchPage({ api, navigate }) {
             setResult(await findParts(api, query.trim()));
         } catch (requestError) {
             setError([401, 403].includes(requestError.response?.status)
-                ? 'Je hebt geen toegang tot de onderdelen. Controleer of je bent ingelogd.'
-                : 'InvenTree kon de onderdelen niet ophalen. Probeer opnieuw.');
+                ? 'You do not have access to parts. Check that you are signed in.'
+                : 'InvenTree could not load parts. Try again.');
         } finally {
             setLoading(false);
         }
     }
 
     return h(Stack, null,
-        h(Title, { order: 2 }, 'AI zoeken'),
+        h(Title, { order: 2 }, 'AI Search'),
         h('form', { onSubmit: submit },
             h(Group, { align: 'end' },
                 h(TextInput, {
-                    label: 'Welk onderdeel zoek je?',
-                    placeholder: 'Bijv. een sensor om afstand te meten',
+                    label: 'What part are you looking for?',
+                    placeholder: 'For example, a sensor that measures distance',
                     value: query,
                     onChange: (event) => setQuery(event.currentTarget.value),
                     maxLength: 250,
@@ -96,22 +96,22 @@ function SearchPage({ api, navigate }) {
                     disabled: loading,
                     style: { flex: 1, minWidth: '14rem' },
                 }),
-                h(Button, { type: 'submit', loading, disabled: !query.trim() }, 'Zoeken'),
+                h(Button, { type: 'submit', loading, disabled: !query.trim() }, 'Search'),
             ),
         ),
-        loading && h(Text, { role: 'status' }, 'Onderdelen zoeken…'),
+        loading && h(Text, { role: 'status' }, 'Searching for parts…'),
         error && h(Alert, { color: 'red', role: 'alert' }, error),
         result && statusMessage[result.status] && h(Alert, { role: 'status' }, statusMessage[result.status]),
-        result && result.parts.length === 0 && h(Text, { role: 'status' }, 'Geen onderdelen gevonden.'),
+        result && result.parts.length === 0 && h(Text, { role: 'status' }, 'No parts found.'),
         result && result.parts.length > 0 && h(Table.ScrollContainer, { minWidth: 450 },
             h(Table, { striped: true, highlightOnHover: true },
                 h(Table.Thead, null, h(Table.Tr, null,
-                    h(Table.Th, null, 'Onderdeel'),
-                    h(Table.Th, null, 'Artikelnummer'),
-                    h(Table.Th, null, 'Op voorraad'),
+                    h(Table.Th, null, 'Part'),
+                    h(Table.Th, null, 'Part Number'),
+                    h(Table.Th, null, 'In Stock'),
                 )),
                 h(Table.Tbody, null, result.parts.map((part) => {
-                    const url = `/part/${Number(part.pk)}`;
+                    const url = `/part/${Number(part.pk)}/details`;
                     return h(Table.Tr, { key: part.pk },
                         h(Table.Td, null,
                             h(Anchor, {

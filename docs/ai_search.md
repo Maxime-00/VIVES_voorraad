@@ -1,6 +1,6 @@
 # AI zoeken in InvenTree
 
-De plugin voegt **AI zoeken** toe aan het InvenTree-menu voor gebruikers die onderdelen mogen bekijken. De resultaten tonen actieve onderdelen met hun artikelnummer, voorraad en een link naar het onderdeel. Een exact `VIVES-`-nummer gaat rechtstreeks naar InvenTree. Bij een gewone zoekvraag combineert de plugin de oorspronkelijke zoekopdracht met maximaal vijf zoektermen van Qwen. Qwen ontvangt alleen de zoekvraag. InvenTree bepaalt welke onderdelen de gebruiker kan zien.
+De plugin voegt **AI Search** toe aan het InvenTree-menu voor gebruikers die onderdelen mogen bekijken. De resultaten tonen actieve onderdelen met hun artikelnummer, voorraad en een link naar het tabblad **Details**. Een exact `VIVES-`-nummer gaat rechtstreeks naar InvenTree. Bij een gewone zoekvraag combineert de plugin de oorspronkelijke zoekopdracht met maximaal vijf zoektermen van Qwen. Qwen ontvangt alleen de zoekvraag. InvenTree bepaalt welke onderdelen de gebruiker kan zien.
 
 ## Inschakelen op de Ubuntu-VM
 
@@ -10,7 +10,7 @@ Gebruik vanuit de projectmap de bestaande Compose-bestanden met `deploy/compose.
 docker compose -f docker-compose.yml -f deploy/compose.ai-search.yml up -d inventree-server inventree-worker
 ```
 
-Schakel in **Instellingen → Plugins** de URL-, interface- en navigatie-integratie in en activeer **VIVES AI zoeken**. Herlaad de InvenTree-pagina. Als de plugin wel geladen is maar het script ontbreekt, verzamel dan de statische bestanden met `docker compose exec inventree-server invoke static`. Neem de Compose-uitbreiding ook op in volgende deployments.
+Schakel in **Settings → Plugins** de URL-, interface- en navigatie-integratie in en activeer **VIVES AI Search**. Herlaad de InvenTree-pagina. Als de plugin wel geladen is maar het script ontbreekt, verzamel dan de statische bestanden met `docker compose exec inventree-server invoke static`. Neem de Compose-uitbreiding ook op in volgende deployments.
 
 ## Qwen aansluiten
 

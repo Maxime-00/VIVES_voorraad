@@ -33,17 +33,17 @@ class SearchThrottle(UserRateThrottle):
 def expand_query(request):
     query = request.data.get('query') if isinstance(request.data, dict) else None
     if not isinstance(query, str) or not query.strip() or len(query) > 250:
-        return Response({'detail': 'Voer een zoekvraag van maximaal 250 tekens in.'}, status=400)
+        return Response({'detail': 'Enter a search query of up to 250 characters.'}, status=400)
     terms, status = search_terms(query.strip())
     return Response({'terms': terms, 'status': status})
 
 
 class VivesAISearch(UrlsMixin, UserInterfaceMixin, InvenTreePlugin):
     NAME = 'VivesAISearch'
-    TITLE = 'VIVES AI zoeken'
+    TITLE = 'VIVES AI Search'
     SLUG = 'vives-ai-search'
-    VERSION = '0.1.0'
-    DESCRIPTION = 'Zoek InvenTree-onderdelen met hulp van Qwen.'
+    VERSION = '0.1.1'
+    DESCRIPTION = 'Find InvenTree parts with help from Qwen.'
 
     def setup_urls(self):
         return [path('expand/', expand_query, name='expand')]
@@ -53,7 +53,7 @@ class VivesAISearch(UrlsMixin, UserInterfaceMixin, InvenTreePlugin):
             return []
         return [{
             'key': 'vives-ai-search-nav',
-            'title': 'AI zoeken',
+            'title': 'AI Search',
             'icon': 'ti:search',
             'options': {'url': f'plugin/{self.slug}/search'},
         }]
@@ -63,7 +63,7 @@ class VivesAISearch(UrlsMixin, UserInterfaceMixin, InvenTreePlugin):
             return []
         return [{
             'key': 'vives-ai-search-page',
-            'title': 'AI zoeken',
+            'title': 'AI Search',
             'source': self.plugin_static_file('search.js:renderSearch'),
             'options': {'path': 'search'},
         }]
