@@ -14,10 +14,12 @@ async function call(url,options,fallback){
     return data;
 }
 call(endpoint,{},'De onderdeelgegevens konden niet worden geladen.').then(d=>{
-    for(const k of ['name','description','sku','quantity'])document.getElementById(k).textContent=d[k];
-    if(d.packs!==d.quantity)document.querySelector('#quantity').textContent=`${d.quantity} (${d.packs} verpakkingen)`;
+    for(const k of ['name','description','quantity'])document.getElementById(k).textContent=d[k];
+    document.querySelector('#sku').textContent=d.sku ?? 'Geen unieke koppeling';
+    if(d.packs!==null && d.packs!==d.quantity)document.querySelector('#quantity').textContent=`${d.quantity} (${d.packs} verpakkingen)`;
     document.querySelector('#po').textContent=d.reference;
     document.querySelector('#mode').textContent=d.dry_run?'Testmodus: bevestigen maakt geen bestelregel aan.':'Bevestigen voegt een bestelregel toe aan de interne bestellijst.';
+    if(d.sku===null && !d.dry_run)document.querySelector('#mode').textContent='Bevestigen voegt een extra regel toe. De leverancier wordt later bepaald.';
     button.disabled=false;
 }).catch(e=>status.textContent=e.message);
 button.onclick=async()=>{

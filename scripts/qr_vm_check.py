@@ -12,7 +12,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.request import urlopen
 from fastapi import HTTPException
-from qr_order.app import Client, Settings, Orders, verify_api_version, verify_schema, verify_schema_document
+from qr_order.app import EXTRA_LINE, ORDER_LINE, Client, Settings, Orders, verify_api_version, verify_schema, verify_schema_document
 from qr_order.catalogue import find_farnell
 from scripts.import_components import ImportFailure
 
@@ -68,12 +68,13 @@ def check(settings, client):
     target = settings.database.parent / 'openapi-v570.json'
     verify_schema_document(schema)
     write_schema(target, schema)
-    part, link, po = orders.resolve('VIVES-000002')
-    if link['SKU'] != '9339051' or po['reference'] != 'PO-0001':
+    _, link, po = orders.resolve('VIVES-000002')
+    if link is None or link['SKU'] != '9339051' or po['reference'] != 'PO-0001':
         raise ImportFailure('Testcomponent of PO wijkt af')
 
     def snapshot():
-        data = [client.request('GET', 'order/po/1/'), client.rows('order/po-line/?order=1&limit=100')]
+        data = [client.request('GET', 'order/po/1/'), client.rows(f'{ORDER_LINE}?order=1&limit=100'),
+                client.rows(f'{EXTRA_LINE}?order=1&limit=100')]
         return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
     before = snapshot()

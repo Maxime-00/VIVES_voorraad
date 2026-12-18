@@ -60,23 +60,32 @@ InvenTree-categorieën staan. De generator schrijft PNG's naar `data/qr-labels/`
 of naar `--output-dir`. Voeg `--pdf` toe voor een A4-blad met maximaal tien
 labels per pagina. Print op ware grootte.
 
-De generator gebruikt alleen GET-aanroepen en meldt per IPN een ontbrekende,
-inactieve of onduidelijke Farnell-koppeling of een ongeldige verpakkingsgrootte.
-Het label wordt wel gemaakt. De webapp blokkeert de bestelling totdat de
-leverancierskoppeling en verpakking kloppen. QR-codes bevatten alleen de
-webapp-origin en de IPN-route. De afgedrukte labels blijven bruikbaar bij een
-nieuwe bestellijst of gewijzigde bestelhoeveelheid.
+De generator gebruikt alleen GET-aanroepen en maakt het label ook als hij een
+waarschuwing meldt over de Farnell-koppeling of verpakkingsgrootte. QR-codes
+bevatten de webapp-origin en de IPN-route. De afgedrukte labels blijven bruikbaar
+bij een nieuwe bestellijst of gewijzigde bestelhoeveelheid.
 
 Op 11 december 2026 zijn de artikelcodes omgezet naar `VIVES-000001` tot en met
 `VIVES-000050`. De labels op de VM zijn vernieuwd. Oude labels met een
 `B303-`-artikelcode verwijzen naar een vervallen IPN. B303 en A308 blijven
 afzonderlijke voorraadlocaties.
 
+## Aanvragen zonder unieke Farnell-koppeling
+
+Bij bevestiging in live modus komt het onderdeel als extra regel op dezelfde
+Pending-bestellijst. De regel toont de naam, IPN en het aangevraagde aantal in
+onderdeeleenheden. De inkoper bepaalt de leverancier en verwerkt de extra regel
+handmatig vóór de bestellijst naar Farnell gaat. Een unieke actieve Farnell-koppeling
+levert een gewone bestelregel op, met de bestaande controle op verpakkingsgrootte.
+Een eerdere aanvraag op dezelfde bestellijst telt mee voor beide soorten regels.
+[InvenTree-documentatie over extra bestelregels](https://docs.inventree.org/en/stable/purchasing/purchase_order/#extra-line-items)
+
 ## OpenAPI v570 en live test herhalen
 
 Live mode vereist runtime API-versie 570 en een geëxporteerd JSON OpenAPI-schema
 van de installatie via `QR_OPENAPI_FILE` (absoluut pad). De app controleert
-GET-endpoints en schrijfvelden `order`, `part`, `quantity` en `merge_items`.
+de GET-endpoints en schrijfvelden voor gewone en extra bestelregels. Een nieuwe
+productie-uitrol met `scripts/deploy-qr.sh` ververst het standaardschema.
 Afwijkingen blokkeren schrijven. InvenTree gebruikt de SupplierPart-PK voor
 `part` op de bestelregel en statuscode 10 voor Pending.
 [InvenTree order-API](https://docs.inventree.org/en/stable/api/schema/order/)

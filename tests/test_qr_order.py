@@ -17,19 +17,25 @@ from scripts.import_components import API, ImportFailure
 
 
 def openapi_contract():
-    paths = {path: {'get': {}} for path in ('/api/order/po/{id}/', '/api/order/po-line/',
-             '/api/part/', '/api/company/part/', '/api/company/')}
-    paths['/api/order/po-line/']['post'] = {'requestBody': {'content': {'application/json': {
-        'schema': {'$ref': '#/components/schemas/PurchaseOrderLineItem'}}}}}
-    fields = {'order': 'integer', 'part': 'integer', 'quantity': 'number', 'merge_items': 'boolean'}
-    return {'openapi': '3.0.3', 'paths': paths, 'components': {'schemas': {
-        'PurchaseOrderLineItem': {'properties': {key: {'type': value} for key, value in fields.items()}}}}}
+    paths = {path: {'get': {}} for path in ('/api/order/po/{id}/', '/api/part/', '/api/company/part/', '/api/company/')}
+    schemas = {}
+    for path, model, fields in (
+        ('po-line', 'PurchaseOrderLineItem', {'part': 'integer', 'merge_items': 'boolean'}),
+        ('po-extra-line', 'PurchaseOrderExtraLine', {'reference': 'string', 'description': 'string'}),
+    ):
+        paths[f'/api/order/{path}/'] = {'get': {}, 'post': {'requestBody': {'content': {'application/json': {
+            'schema': {'$ref': f'#/components/schemas/{model}'}}}}}}
+        schemas[model] = {'properties': {key: {'type': value} for key, value in
+                                       dict(fields, order='integer', quantity='number').items()}}
+    return {'openapi': '3.0.3', 'paths': paths, 'components': {'schemas': schemas}}
 
 
 class MockInvenTree:
     def __init__(self):
         self.posts = []
+        self.post_paths = []
         self.lines = []
+        self.extra_lines = []
         self.status = 10
         self.supplier = 7
         self.links = [{'pk': 8, 'part': 2, 'supplier': 7, 'SKU': '9339051', 'active': True, 'pack_quantity': '1'}]
@@ -37,7 +43,8 @@ class MockInvenTree:
 
     def request(self, method, path, payload=None):
         if method == 'POST':
-            assert path == 'order/po-line/'
+            assert path in ('order/po-line/', 'order/po-extra-line/')
+            self.post_paths.append(path)
             self.posts.append(payload)
             if self.fail_post:
                 raise TimeoutError()
@@ -59,6 +66,8 @@ class MockInvenTree:
             return copy.deepcopy(self.links)
         if path.startswith('order/po-line/?'):
             return self.lines
+        if path.startswith('order/po-extra-line/?'):
+            return self.extra_lines
         raise AssertionError(path)
 
 
@@ -116,6 +125,45 @@ class QRTests(unittest.TestCase):
         self.enable_live()
         self.assertEqual(self.confirm(TestClient(create_app(self.settings, self.api))).json()['state'], 'sent')
         self.assertEqual(self.api.posts[0]['quantity'], 4)
+        self.assertEqual(self.api.post_paths, ['order/po-line/'])
+
+    def test_unlinked_request_creates_extra_line_with_internal_quantity(self):
+        self.api.links = []
+        self.settings.quantities = {'VIVES-000002': 20}
+        response = self.client.get(self.url, auth=self.auth)
+        self.assertEqual(response.status_code, 200)
+        details = response.json()
+        self.assertEqual((details['sku'], details['packs'], details['quantity']), (None, None, 20))
+        self.assertEqual(self.confirm(self.client).json()['state'], 'dry-run')
+        self.assertFalse(self.api.posts)
+
+        self.enable_live()
+        browser = TestClient(create_app(self.settings, self.api))
+        self.assertEqual(self.confirm(browser).json()['state'], 'sent')
+        self.assertEqual(self.confirm(browser).json()['state'], 'reserved')
+        self.assertEqual(self.api.post_paths, ['order/po-extra-line/'])
+        self.assertEqual(self.api.posts, [{'order': 1, 'quantity': 20, 'reference': 'VIVES-000002',
+                                          'description': 'Leverancier te bepalen — Resistor 1K'}])
+
+    def test_previous_extra_line_blocks_request_after_supplier_link_is_added(self):
+        self.enable_live()
+        self.api.extra_lines = [{'order': 1, 'reference': 'VIVES-000002'}]
+        browser = TestClient(create_app(self.settings, self.api))
+        self.assertEqual(self.confirm(browser).json()['state'], 'existing')
+        self.assertFalse(self.api.posts)
+
+    def test_regular_line_blocks_fallback_after_supplier_link_is_removed(self):
+        self.enable_live()
+        self.api.links = []
+        self.api.lines = [{'order': 1, 'part': 8, 'internal_part': 2}]
+        self.assertEqual(Orders(self.settings, self.api).submit('VIVES-000002')['state'], 'existing')
+        self.assertFalse(self.api.posts)
+
+    def test_ambiguous_supplier_links_use_extra_line(self):
+        self.enable_live()
+        self.api.links.append(dict(self.api.links[0], pk=9))
+        self.assertEqual(Orders(self.settings, self.api).submit('VIVES-000002')['state'], 'sent')
+        self.assertEqual(self.api.post_paths, ['order/po-extra-line/'])
 
     def test_reservation_survives_po_rollover_without_blocking_future_po(self):
         self.enable_live()
@@ -180,8 +228,8 @@ class QRTests(unittest.TestCase):
         self.assertEqual(Orders(self.settings, self.api).submit('VIVES-000002')['state'], 'existing')
         self.assertFalse(self.api.posts)
 
-    def test_invalid_po_or_link_blocked(self):
-        for status, supplier, links in [(20, 7, self.api.links), (10, 99, self.api.links), (10, 7, []), (10, 7, self.api.links * 2)]:
+    def test_invalid_po_blocked_even_for_unlinked_parts(self):
+        for status, supplier, links in [(20, 7, self.api.links), (10, 99, self.api.links), (20, 7, []), (10, 99, [])]:
             self.api.status, self.api.supplier, self.api.links = status, supplier, links
             with self.assertRaises(HTTPException):
                 Orders(self.settings, self.api).submit('VIVES-000002')
@@ -298,6 +346,16 @@ class QRTests(unittest.TestCase):
         file.write_text('{}')
         with self.assertRaises(HTTPException):
             verify_schema(file)
+
+    def test_live_unlinked_request_requires_extra_line_contract(self):
+        self.enable_live()
+        schema = openapi_contract()
+        del schema['paths']['/api/order/po-extra-line/']['post']
+        self.settings.schema.write_text(json.dumps(schema), encoding='utf-8')
+        self.api.links = []
+        response = self.confirm(TestClient(create_app(self.settings, self.api)))
+        self.assertEqual(response.status_code, 503)
+        self.assertFalse(self.api.posts)
 
     def test_vm_check_contract_and_snapshot_with_mock_api(self):
         from scripts.qr_vm_check import check

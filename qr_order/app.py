@@ -21,6 +21,8 @@ from qr_order.catalogue import (
 from scripts.import_components import API, ImportFailure, ROOT, load_env
 
 log = logging.getLogger('uvicorn.error.qr_order')
+ORDER_LINE = 'order/po-line/'
+EXTRA_LINE = 'order/po-extra-line/'
 
 
 @dataclass
@@ -89,21 +91,27 @@ def verify_schema(schema):
 
 def verify_schema_document(doc):
     try:
-        operation = doc['paths']['/api/order/po-line/']['post']
-        model = operation['requestBody']['content']['application/json']['schema']
-        seen = set()
-        while '$ref' in model:
-            ref = model['$ref']
-            if not isinstance(ref, str) or not ref.startswith('#/components/schemas/') or ref in seen:
+        paths = doc['paths']
+        for endpoint, expected in (
+            (ORDER_LINE, {'order': 'integer', 'part': 'integer', 'quantity': 'number', 'merge_items': 'boolean'}),
+            (EXTRA_LINE, {'order': 'integer', 'quantity': 'number', 'reference': 'string', 'description': 'string'}),
+        ):
+            operations = paths[f'/api/{endpoint}']
+            model = operations['post']['requestBody']['content']['application/json']['schema']
+            seen = set()
+            while '$ref' in model:
+                ref = model['$ref']
+                if not isinstance(ref, str) or not ref.startswith('#/components/schemas/') or ref in seen:
+                    raise ValueError
+                seen.add(ref)
+                model = doc['components']['schemas'][ref.split('/')[-1]]
+            fields = model['properties']
+            if 'get' not in operations or any(
+                fields[key].get('type') != value or fields[key].get('readOnly') for key, value in expected.items()
+            ):
                 raise ValueError
-            seen.add(ref)
-            model = doc['components']['schemas'][ref.split('/')[-1]]
-        fields = model['properties']
-        expected = {'order': 'integer', 'part': 'integer', 'quantity': 'number', 'merge_items': 'boolean'}
-        if any(fields[k].get('type') != v or fields[k].get('readOnly') for k, v in expected.items()):
-            raise ValueError
-        for path in ('/api/order/po/{id}/', '/api/order/po-line/', '/api/part/', '/api/company/part/', '/api/company/'):
-            if 'get' not in doc['paths'][path]:
+        for path in ('/api/order/po/{id}/', '/api/part/', '/api/company/part/', '/api/company/'):
+            if 'get' not in paths[path]:
                 raise ValueError
     except (ValueError, KeyError, TypeError, AttributeError):
         raise HTTPException(503, 'Live aanvragen geblokkeerd: OpenAPI-contract wijkt af.') from None
@@ -146,8 +154,6 @@ class Orders:
             raise HTTPException(409, 'Geen unieke actieve Farnell-leverancier.')
         rows = self.client.rows('company/part/?' + urlencode({'part': part['pk'], 'supplier': supplier_pk, 'limit': 100}))
         link = farnell_link(rows, part['pk'], supplier_pk)
-        if link is None:
-            raise HTTPException(409, 'Geen unieke geldige Farnell SupplierPart; bestellen geblokkeerd.')
         return part, link, self.pending_po(supplier_pk)
 
     def pending_po(self, supplier_pk):
@@ -157,10 +163,15 @@ class Orders:
         return po
 
     def existing_line(self, part, link):
-        lines = self.client.rows('order/po-line/?' + urlencode({'order': self.settings.po, 'limit': 100}))
-        return any(line.get('order') == self.settings.po
-                   and (line.get('part') == link['pk'] or line.get('internal_part') == part['pk'])
-                   for line in lines)
+        query = urlencode({'order': self.settings.po, 'limit': 100})
+        lines = self.client.rows(f'{ORDER_LINE}?{query}')
+        if any(line.get('order') == self.settings.po and (
+            line.get('internal_part') == part['pk'] or (link is not None and line.get('part') == link['pk'])
+        ) for line in lines):
+            return True
+        extra_lines = self.client.rows(f'{EXTRA_LINE}?{query}')
+        return any(line.get('order') == self.settings.po and line.get('reference') == part['IPN']
+                   for line in extra_lines)
 
     def submit(self, ipn):
         part, link, po = self.resolve(ipn)
@@ -168,7 +179,16 @@ class Orders:
         if self.existing_line(part, link):
             return existing
         quantity = self.settings.quantities.get(ipn, self.settings.quantity)
-        packs = pack_count(link, quantity)
+        if link is None:
+            endpoint = EXTRA_LINE
+            payload = {'order': self.settings.po, 'quantity': quantity, 'reference': ipn,
+                       'description': f'Leverancier te bepalen — {part["name"]}'[:250]}
+            message = 'Toegevoegd als extra regel. De leverancier moet nog worden bepaald.'
+        else:
+            endpoint = ORDER_LINE
+            payload = {'order': self.settings.po, 'part': link['pk'],
+                       'quantity': pack_count(link, quantity), 'merge_items': False}
+            message = 'Bestelregel toegevoegd aan de interne bestellijst.'
         if self.settings.dry_run:
             log.info('QR dry-run voltooid; geen InvenTree-wijzigingen')
             return {'message': 'Dry-run geslaagd. Er is geen bestelregel toegevoegd.', 'state': 'dry-run', 'quantity': quantity}
@@ -186,9 +206,7 @@ class Orders:
             self.pending_po(po['supplier'])
             write_started = True
             try:
-                line = self.client.request('POST', 'order/po-line/', {
-                    'order': self.settings.po, 'part': link['pk'], 'quantity': packs, 'merge_items': False,
-                })
+                line = self.client.request('POST', endpoint, payload)
                 if not isinstance(line, dict) or not line.get('pk'):
                     raise ImportFailure('InvenTree bevestigt geen nieuwe bestelregel')
             except (ImportFailure, OSError, HTTPTransportError):
@@ -200,7 +218,7 @@ class Orders:
                     db.execute('DELETE FROM requests WHERE po=? AND part=?', (self.settings.po, part['pk']))
         with self.db() as db:
             db.execute('UPDATE requests SET state=? WHERE po=? AND part=?', ('sent', self.settings.po, part['pk']))
-        return {'message': 'Bestelregel toegevoegd aan de interne bestellijst.', 'state': 'sent'}
+        return {'message': message, 'state': 'sent'}
 
 
 def create_app(settings=None, client=None):
@@ -252,8 +270,8 @@ def create_app(settings=None, client=None):
     def details(ipn: str):
         part, link, po = orders.resolve(ipn)
         quantity = settings.quantities.get(ipn, settings.quantity)
-        return {'name': part['name'], 'description': part['description'], 'sku': link['SKU'],
-                'quantity': quantity, 'packs': pack_count(link, quantity),
+        return {'name': part['name'], 'description': part['description'], 'sku': link['SKU'] if link else None,
+                'quantity': quantity, 'packs': pack_count(link, quantity) if link else None,
                 'dry_run': settings.dry_run, 'reference': po['reference']}
 
     @app.post('/api/onderdeel/{ipn}/aanvragen', dependencies=[Depends(authenticate)])
