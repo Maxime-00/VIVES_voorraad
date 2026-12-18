@@ -36,6 +36,10 @@ bash scripts/deploy-qr.sh --dry-run
 
 ## Documentatie
 
+- [QR-bestelsysteem](docs/qr_order_system.md): labels, generatie, live-test en herstel.
+- [VM-dry-run](docs/qr_vm_dry_run.md): Docker/HTTPS-uitrol zonder bestaande services te herstarten.
+- [Fysieke werking](docs/fysieke_werking.md): bakjes met QR-codes in de oranje kast (B303).
+- [Authentik identity-lab](docs/authentik.md): authentik-stack met OIDC-client, los van de QR-flow.
 - [Onderdelencategorieën](docs/Parts.md): categorieën voor de voorraad, met reeds bekende modellen en specificaties.
 - [Onderdeelfoto's](docs/screenshots/parts/): originele foto's met beschrijvende bestandsnamen.
 
@@ -43,26 +47,41 @@ bash scripts/deploy-qr.sh --dry-run
 
 ```text
 VIVES_voorraad/
-├── docker-compose.yml
-├── Caddyfile
+├── docker-compose.yml          # InvenTree-stack + optionele qr-dry-run-services
+├── deploy/
+│   ├── compose.qr-live.yml     # Live-override voor qr-web (na toestemming)
+│   └── Caddyfile.qr            # TLS-proxy voor qr-web (TCP 8443)
+├── Caddyfile                   # Bestaande Caddy-config, ongewijzigd
+├── Dockerfile.qr               # Bouw van de qr-web-image
 ├── README.md
 ├── .env.example
-├── requirements.txt
-├── inventree_qr_api.py
+├── requirements.txt            # leeg; componentimport gebruikt alleen stdlib
+├── requirements-qr.txt         # FastAPI/uvicorn/httpx/qrcode voor qr_order
+├── requirements-labels.txt     # inclusief -r requirements-qr.txt + testdeps
+├── inventree_qr_api.py         # oude Flask-route, niet meer gebruikt
+├── qr_order/                   # nieuwe FastAPI QR-bestelapp
+│   ├── app.py                  # factory, health, onderdeel-pagina's, POST-aanvraag
+│   ├── catalogue.py            # InvenTree-cataloguslees
+│   └── index.html
 ├── data/
-│   └── vives_components.csv
+│   ├── vives_components.csv    # 50 catalogusregels VIVES-000001..50
+│   └── vives_ipn_mapping.csv   # oude->nieuwe IPN's, voor naslag
 ├── scripts/
-│   └── import_components.py
-├── tests/
-│   └── test_import_components.py
+│   ├── import_components.py    # CSV-import naar InvenTree (dry-run/apply)
+│   ├── generate_qr.py          # QR-labels (PNG + optioneel A4-PDF)
+│   └── qr_vm_check.py          # read-only VM-/contractcheck binnen qr-web
+├── tests/                      # unittest-suite (47 tests)
+├── authentik/                  # identity-lab, onafhankelijk van de QR-flow
+│   ├── docker-compose.yml
+│   └── oidc-client/app.py
 └── docs/
     ├── Parts.md
     ├── component_verification.md
-    └── screenshots/
-        └── parts/
-            ├── joy-it-jt-power-2-0-usb-voeding.png
-            ├── antratek-hnp06-090-sonoff-voedingen.png
-            └── stm32-nucleo-wb55rg-ontwikkelborden.png
+    ├── qr_order_system.md
+    ├── qr_vm_dry_run.md
+    ├── fysieke_werking.md
+    ├── authentik.md
+    └── screenshots/parts/
 ```
 
 ## Componentenimport VIVES
@@ -81,6 +100,10 @@ Een HTTP 400 is op zichzelf onvoldoende om authenticatie, Host-validatie of
 queryvalidatie als oorzaak aan te wijzen; gebruik de nieuwe foutmelding.
 
 Python 3.10 of hoger. Er zijn geen externe Python-packages nodig.
+`requirements.txt` is daarom leeg; het QR-/labelgedeelte gebruikt
+`requirements-qr.txt` (FastAPI, uvicorn, httpx, qrcode) via
+`requirements-labels.txt`. De Docker-image `Dockerfile.qr` installeert
+`requirements-qr.txt`.
 
 ```bash
 python -m venv .venv
