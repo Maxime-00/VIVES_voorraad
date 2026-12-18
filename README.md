@@ -3,13 +3,19 @@ Project voor Netwerk Experience '26-'27
 
 ## QR-bestelautomatisering (FastAPI)
 
-Zie [installatie, QR-labels, dry-run en live-testprocedure](docs/qr_order_system.md).
+De QR-bestelapp is uitgerold op de VIVES-VM. De VM-configuratie is gecontroleerd,
+de dry-run met een telefoon is geslaagd en een bevestigde live aanvraag heeft
+een bestelregel toegevoegd in InvenTree. De QR-labels op de VM zijn vernieuwd
+voor de `VIVES-`-artikelcodes.
+
+Zie de [QR-handleiding](docs/qr_order_system.md) voor installatie, labels en
+het herhalen van de live test.
 De nieuwe app gebruikt IPN-URLs en vraagt expliciete bevestiging. Standaard wordt
 niets naar InvenTree geschreven. De bestaande Flask-route wordt niet gebruikt.
-Voor de voorbereide Docker/HTTPS-uitrol zonder bestaande services te herstarten:
-[VM-dry-runprocedure](docs/qr_vm_dry_run.md).
+De [VM-dry-runprocedure](docs/qr_vm_dry_run.md) beschrijft hoe je de test via
+Docker en HTTPS herhaalt.
 
-### Productie-uitrol van QR-web
+### QR-web opnieuw uitrollen
 
 Voer vanuit de bestaande VM-checkout met hetzelfde Compose-project uit.
 InvenTree en de QR-proxy moeten al draaien. Behoud de bestaande `.env` met
@@ -153,8 +159,10 @@ Ontbrekende SKU's worden overgeslagen, terwijl de Part wel wordt aangemaakt.
 Alle lijstpagina's worden opgehaald om duplicaten buiten de eerste pagina te vinden.
 
 De importer verwacht API-versie 570 en controleert vóór de import de POST-velden
-via OPTIONS. Het OpenAPI-schema van jullie installatie moet nog worden gecontroleerd
-op `/api/schema/` (eventueel via de interactieve documentatie van de VM).
+via OPTIONS. Controleer bij een nieuwe installatie of API-wijziging het
+OpenAPI-schema op `/api/schema/` en voer een import-dry-run uit vóór `--apply`.
+Zie de [InvenTree API-documentatie](https://docs.inventree.org/en/stable/api/schema/company/).
+
 Bij de VIVES-migratie op 11 december 2026 zijn de geïnstalleerde API-versie 570,
 het OpenAPI-contract en de QR-configuratie op de VM gecontroleerd. De 47 tests
 zijn geslaagd in een afzonderlijke tijdelijke Python-omgeving. De QR-routes voor
