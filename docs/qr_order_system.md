@@ -40,6 +40,25 @@ Bij SKU 9339051 komt de test met 10 eenheden overeen met 10 verpakkingen van elk
 en moeten bij de beoordeling van de bestellijst worden gecontroleerd.
 [InvenTree-documentatie over verpakkingsgroottes](https://docs.inventree.org/en/stable/purchasing/supplier/)
 
+Sinds 18 december 2026 staan 34 voorlopige catalogusvarianten actief gekoppeld
+aan Farnell. Hun aanvraaghoeveelheden staan in
+[qr-quantities.vives.json](../deploy/qr-quantities.vives.json) en zijn op de VM
+ingesteld via `QR_QUANTITIES`. De standaard voor die keuzes is één exemplaar;
+bij VIVES-000042 zijn dat acht losse AA-batterijen, oftewel één leverancierspak.
+Het JSON-bestand wordt niet automatisch ingelezen. Gebruik het bij een nieuwe
+installatie als waarde voor `QR_QUANTITIES`, bijvoorbeeld vóór het starten van Compose:
+
+```bash
+export QR_QUANTITIES="$(cat deploy/qr-quantities.vives.json)"
+```
+
+Bij de oorspronkelijke controle gaven alle vijf Raspberry Pi-routes een
+leveranciersfout doordat de Farnell-koppeling ontbrak. De Raspberry Pi-artikelen
+hebben nu een concrete variant en een actieve Farnell-koppeling. Bestaande
+VIVES-QR-codes blijven bruikbaar, omdat de IPN's niet veranderen. De nieuwere
+QR-versie ondersteunt voor de vier nog ongekoppelde artikelen de handmatige
+extra-regelflow hieronder.
+
 ## QR-labels genereren
 
 Voer de opdrachten uit vanuit de repo-root. Stel `INVENTREE_SITE_URL` en

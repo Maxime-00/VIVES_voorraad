@@ -101,7 +101,7 @@ class ImportTests(unittest.TestCase):
 
     def test_missing_sku_skipped(self):
         api = FakeAPI()
-        Importer(api, True).run([self.rows[6]])
+        Importer(api, True).run([self.rows[36]])
         self.assertEqual(len(api.rows['part']), 1)
         self.assertEqual(api.rows['supplier'], [])
 
@@ -112,7 +112,7 @@ class ImportTests(unittest.TestCase):
         Importer(api, True).run(self.rows)
         self.assertEqual(api.posts, count)
         self.assertEqual(len(api.rows['part']), 50)
-        self.assertEqual(len(api.rows['supplier']), 12)
+        self.assertEqual(len(api.rows['supplier']), 46)
 
     def test_existing_nested_category_is_reused(self):
         api = FakeAPI()

@@ -12,6 +12,8 @@ De voorraadlocaties **B303** en **A308** bestaan afzonderlijk. Er zijn bij deze 
 
 Farnell-ordercodes staan bij de leveranciersartikelen onder **Purchasing**. Fabrikant en MPN staan bij de fabrikantartikelen. De parameters **EAN**, **Identificatiestatus** en, waar van toepassing, **Farnell-kandidaat** maken de aanvullende gegevens zichtbaar op het artikel. Een kandidaat is nog geen bestelbare leverancierskoppeling. De [catalogus-CSV](../data/vives_components.csv) bevat de huidige gegevens; de [IPN-mapping](../data/vives_ipn_mapping.csv) bewaart de overgang van de oude codes.
 
+Op **18 december 2026** zijn op verzoek voor 34 onvoldoende gespecificeerde artikelen concrete Farnell-varianten gekozen. Deze staan hieronder als **voorlopige cataloguskeuze**: dit beschrijft de gekozen bestelvariant en bevestigt niet welk materiaal fysiek aanwezig is. De IPN blijft gelijk. De gekozen specificaties en bron staan bij **Parameters → Cataloguskeuze** en **Specificaties catalogusvariant**. Er zijn nu 46 actieve Farnell-koppelingen. Pololu-modules en de drie specifiek opgegeven voedingen hebben nog geen betrouwbare Farnell-match.
+
 ## Elektronische componenten
 
 ### Weerstanden
@@ -36,40 +38,40 @@ Farnell-ordercodes staan bij de leveranciersartikelen onder **Purchasing**. Fabr
 
 ### Computerschermen
 
-- Computermonitoren; IPN VIVES-000011
+- Computermonitor - Raspberry Pi SC1228, 15,6 inch Full HD **(voorlopige cataloguskeuze)**; IPN VIVES-000011
 
 ### Displaymodules
 
-- LCD-displaymodules; IPN VIVES-000012
+- LCD 16x2 I2C - MIDAS MCCOG21605B6W-FPTLWI **(voorlopige cataloguskeuze)**; IPN VIVES-000012
 
 ### Invoerapparatuur
 
-- Toetsenborden; IPN VIVES-000013
-- Computermuizen; IPN VIVES-000014
+- USB-toetsenbord - CHERRY JK-0800EU-2, zwart **(voorlopige cataloguskeuze)**; IPN VIVES-000013
+- USB-muis - Logitech B100, zwart **(voorlopige cataloguskeuze)**; IPN VIVES-000014
 
 ## Kabels en verbindingsmateriaal
 
 ### USB-kabels
 
-- USB Type-A naar Type-B; IPN VIVES-000015
-- USB Micro-B; IPN VIVES-000016
-- Overige USB-kabels (aansluitingen nog te bepalen); IPN VIVES-000017
-- USB Micro-B met kabelverdikking (vermoedelijk ferrietkern); IPN VIVES-000018
+- USB A-B-kabel 2 m - PRO SIGNAL PSG91412 **(voorlopige cataloguskeuze)**; IPN VIVES-000015
+- USB A-Micro-B-kabel 1 m - MULTICOMP PRO MC000948 **(voorlopige cataloguskeuze)**; IPN VIVES-000016
+- USB A-Mini-B-kabel 2 m - PRO SIGNAL PSG91574 **(voorlopige cataloguskeuze)**; IPN VIVES-000017
+- USB A-Micro-B-kabel 2 m - MULTICOMP PRO MC000950 **(voorlopige cataloguskeuze)**; IPN VIVES-000018
 
 ### Beeld- en audiokabels
 
-- DisplayPort-kabels; IPN VIVES-000019
-- HDMI-kabels; IPN VIVES-000020
-- DVI-kabels; IPN VIVES-000021
-- Audiokabels; IPN VIVES-000022
+- DisplayPort 1.4-kabel 2 m - STARTECH DP14MM2M **(voorlopige cataloguskeuze)**; IPN VIVES-000019
+- HDMI-kabel 2 m - PRO SIGNAL PSG01095 **(voorlopige cataloguskeuze)**; IPN VIVES-000020
+- DVI-D-kabel 2 m - PRO SIGNAL PSG04007 **(voorlopige cataloguskeuze)**; IPN VIVES-000021
+- Audiokabel 3,5 mm stereo 2 m - MULTICOMP PRO PSG03439 **(voorlopige cataloguskeuze)**; IPN VIVES-000022
 
 ### Netwerkkabels
 
-- Ethernetkabels; IPN VIVES-000023
+- Ethernet Cat6-kabel 2 m - TUK SP2BK **(voorlopige cataloguskeuze)**; IPN VIVES-000023
 
 ### Verbindingsdraden voor elektronica
 
-- Jumper Wires M-M — male-male, set van 40; IPN VIVES-000007
+- Jumperdraden M-M - ADAFRUIT 759, 40 x 75 mm **(voorlopige cataloguskeuze)**; IPN VIVES-000007
 - Jumper Wires M-F — male-female, set van 40, 150 mm, 28 AWG; IPN VIVES-000008
 
 ### Connectoren en pinheaders
@@ -80,7 +82,7 @@ Farnell-ordercodes staan bij de leveranciersartikelen onder **Purchasing**. Fabr
 
 ### STM32
 
-- STM32L476 (exact bordmodel nog onbekend); IPN VIVES-000024
+- STM32 NUCLEO-L476RG **(voorlopige cataloguskeuze)**; IPN VIVES-000024
 - NUCLEO-WB55RG — STM32WB55RG ([foto](screenshots/parts/stm32-nucleo-wb55rg-ontwikkelborden.png)); IPN VIVES-000025
 
 ### Arduino
@@ -90,7 +92,7 @@ Farnell-ordercodes staan bij de leveranciersartikelen onder **Purchasing**. Fabr
 ### Mbed
 
 - Mbed LPC1768; IPN VIVES-000027
-- Mbed K64F; IPN VIVES-000028
+- NXP FRDM-K64F (Mbed) **(voorlopige cataloguskeuze)**; IPN VIVES-000028
 
 Oorspronkelijke labels bij de Mbed-borden: LPC1768 **11** en K64F **14**, **04**, **23**. De betekenis van deze nummers is nog onbekend.
 
@@ -98,28 +100,28 @@ Oorspronkelijke labels bij de Mbed-borden: LPC1768 **11** en K64F **14**, **04**
 
 #### Microcontrollerborden
 
-- Raspberry Pi Pico (exacte uitvoering nog te bepalen); IPN VIVES-000029
+- Raspberry Pi Pico - RP2040, zonder headers **(voorlopige cataloguskeuze)**; IPN VIVES-000029
 
 #### Singleboardcomputers
 
-- Raspberry Pi Zero; IPN VIVES-000030
-- Raspberry Pi 3; IPN VIVES-000031
-- Raspberry Pi 4; IPN VIVES-000032
-- Raspberry Pi 5; IPN VIVES-000033
+- Raspberry Pi Zero W - 512 MB **(voorlopige cataloguskeuze)**; IPN VIVES-000030
+- Raspberry Pi 3 Model B+ - 1 GB **(voorlopige cataloguskeuze)**; IPN VIVES-000031
+- Raspberry Pi 4 Model B - 4 GB **(voorlopige cataloguskeuze)**; IPN VIVES-000032
+- Raspberry Pi 5 - 4 GB **(voorlopige cataloguskeuze)**; IPN VIVES-000033
 
 ### Overige microcontrollers en ontwikkelborden
 
-- Overige microcontrollers en ontwikkelborden (nog te identificeren); IPN VIVES-000034
+- STM32 NUCLEO-F401RE **(voorlopige cataloguskeuze)**; IPN VIVES-000034
 
 ## Uitbreidingsborden en modules
 
 ### Raspberry Pi-uitbreidingen
 
-- Sensor-HATs voor Raspberry Pi; IPN VIVES-000035
+- Raspberry Pi Sense HAT **(voorlopige cataloguskeuze)**; IPN VIVES-000035
 
 ### Mbed-uitbreidingen
 
-- Mbed Application Boards; IPN VIVES-000036
+- Mbed Application Shield - KEIL MBED-016.1 **(voorlopige cataloguskeuze)**; IPN VIVES-000036
 
 ### Pololu-modules
 
@@ -139,35 +141,35 @@ Oorspronkelijke labels bij de Mbed-borden: LPC1768 **11** en K64F **14**, **04**
 
 ### Laboratoriumvoedingen
 
-- Laboratoriumvoedingen; IPN VIVES-000041
+- Laboratoriumvoeding 30 V / 5 A - MULTICOMP PRO MP710503 **(voorlopige cataloguskeuze)**; IPN VIVES-000041
 
 ### Batterijen
 
-- Batterijen; IPN VIVES-000042
+- AA-batterijen 1,5 V - DURACELL MN1500, pak van 8 **(voorlopige cataloguskeuze)**; IPN VIVES-000042
 
 ## Meetapparatuur en meetaccessoires
 
 ### Multimeters
 
-- Laboratoriummultimeters; IPN VIVES-000043
+- Laboratoriummultimeter - MULTICOMP PRO MP730424 EU-UK **(voorlopige cataloguskeuze)**; IPN VIVES-000043
 
 ### Oscilloscopen en accessoires
 
-- Oscilloscopen; IPN VIVES-000044
-- Oscilloscoopprobes en meetkabels; IPN VIVES-000045
+- Oscilloscoop - RIGOL DS1054Z, 4 kanalen, 50 MHz **(voorlopige cataloguskeuze)**; IPN VIVES-000044
+- Oscilloscoopprobe - TESTEC TT-LX 312, 150 MHz **(voorlopige cataloguskeuze)**; IPN VIVES-000045
 
 ## Netwerkapparatuur
 
-- Netwerkswitches; IPN VIVES-000046
-- Routers; IPN VIVES-000047
+- Netwerkswitch - STARTECH DS52000, 5 poorten, 2,5 GbE **(voorlopige cataloguskeuze)**; IPN VIVES-000046
+- Router - PHOENIX CONTACT 2700639 mGuard smart **(voorlopige cataloguskeuze)**; IPN VIVES-000047
 
 ## Soldeermateriaal
 
 ### Soldeerapparatuur
 
-- Soldeerbouten en soldeerstations; IPN VIVES-000048
+- Soldeerstation - WELLER WE1010, 70 W, EU **(voorlopige cataloguskeuze)**; IPN VIVES-000048
 
 ### Verbruiksmateriaal en toebehoren
 
-- Soldeerdraad (soldeertin); IPN VIVES-000049
-- Overige soldeerbenodigdheden; IPN VIVES-000050
+- Loodvrij soldeerdraad - DURATOOL D01685, 0,7 mm, 100 g **(voorlopige cataloguskeuze)**; IPN VIVES-000049
+- Desoldeerlitze - MULTICOMP PRO MP740695, 2,5 mm x 1,5 m **(voorlopige cataloguskeuze)**; IPN VIVES-000050

@@ -147,6 +147,16 @@ De lege voorraadlocaties B303 en A308 zijn onafhankelijk van de artikelcodes.
 Zie [Parts.md](docs/Parts.md) voor de huidige indeling en
 `data/vives_ipn_mapping.csv` voor de overgang van oude naar nieuwe IPN's.
 
+Op 18 december 2026 zijn 34 voorlopige catalogusvarianten toegevoegd, waardoor
+de huidige CSV 46 geverifieerde Farnell-ordercodes bevat. De kolom `provisional`
+en de identificatiestatus maken duidelijk dat een gekozen bestelvariant nog
+geen bevestiging van het fysiek aanwezige model is. Bron-URL's staan in
+`evidence_url`. De nieuwe aanvraaghoeveelheden staan in
+`deploy/qr-quantities.vives.json`: één exemplaar per nieuwe variant, of acht
+AA-batterijen als één leverancierspak. Deze zijn op de VM ingesteld via
+`QR_QUANTITIES`; het JSON-bestand wordt niet automatisch door de app geladen.
+Zie [de controle en gekozen Raspberry Pi-varianten](docs/component_verification.md).
+
 Identiteit: Part op IPN, categorie op naam + parent, Company op naam
 (hoofdletterongevoelig), SupplierPart op supplier + SKU. Bestaande records worden
 hergebruikt; dubbele matches of conflicterende koppelingen stoppen de import.

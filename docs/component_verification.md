@@ -1,5 +1,65 @@
 # Componentenverificatie — 27 november 2026
 
+## Farnell- en QR-controle — 18 december 2026
+
+De fout bij Raspberry Pi is gereproduceerd: de oude draaiende QR-versie gaf
+HTTP 409 met `Geen unieke geldige Farnell SupplierPart; bestellen geblokkeerd.`
+Alle vijf Raspberry Pi-artikelen misten een actieve leverancierskoppeling.
+De eerste GET-controle gaf 12 werkende detailroutes en 38 leveranciersfouten.
+
+Op uitdrukkelijk verzoek zijn voor 34 onvolledig gespecificeerde artikelen
+concrete, voorlopige catalogusvarianten gekozen en aan Farnell gekoppeld.
+De 12 bestaande koppelingen, artikel-ID's en IPN's zijn behouden. Het totaal is
+nu 46 actieve Farnell SupplierParts en 49 ManufacturerParts. Namen en
+beschrijvingen tonen de gekozen variant; `Identificatiestatus`, `Cataloguskeuze`
+en `Specificaties catalogusvariant` vermelden dat de fysieke uitvoering nog
+niet is bevestigd. De eerdere namen en gegevens zijn bewaard in metadata
+en in een JSON-snapshot op het persistente InvenTree-datavolume.
+
+| IPN | Voorlopig gekozen Raspberry Pi-variant | Farnell-ordercode | QR-aanvraag |
+| --- | --- | --- | --- |
+| VIVES-000029 | Pico, RP2040, 264 kB SRAM, 2 MB flash, zonder headers | [3643332](https://be.farnell.com/en-BE/raspberry-pi/raspberry-pi-pico/mcu-board-rpi-pico-264kb-133mhz/dp/3643332) | 1 bord |
+| VIVES-000030 | Zero W, 512 MB RAM | [4163985](https://be.farnell.com/en-BE/raspberry-pi/sc0020/single-board-computer-arm-cortex/dp/4163985) | 1 bord |
+| VIVES-000031 | Pi 3 Model B+, 1 GB RAM | [2842228](https://be.farnell.com/en-BE/raspberry-pi/rpi3-modbp/sbc-board-raspberry-pi-3-model/dp/2842228) | 1 bord |
+| VIVES-000032 | Pi 4 Model B, 4 GB RAM | [4860535](https://be.farnell.com/en-BE/raspberry-pi/rpi4-modbp-4gb-cs/rpi-4-mod-b-computer-4gb-arm-cortex/dp/4860535) | 1 bord |
+| VIVES-000033 | Pi 5, 4 GB RAM | [4255998](https://be.farnell.com/en-BE/raspberry-pi/rpi5-4gb-single/rpi-5-board-2-4ghz-4gb-arm-cortex/dp/4255998) | 1 bord |
+
+Ook voor kabels, schermen, invoerapparatuur, STM32/Mbed-borden, de Sense HAT,
+een Application Shield, meetapparatuur, netwerkapparatuur en soldeermateriaal
+zijn concrete producten gekozen. Het Application Shield is nadrukkelijk de
+KEIL MBED-016.1 in Arduino-formaat. Bij de eerdere Micro-B-kabel met verdikking
+is een concrete Micro-B-kabel gekozen; een ferrietkern wordt niet als bevestigd
+kenmerk overgenomen. Alle gekozen modellen, bron-URL's en bestelcodes staan in
+[vives_components.csv](../data/vives_components.csv). `provisional=true`
+onderscheidt een gekozen catalogusvariant van een fysiek geverifieerd artikel.
+
+Voor de nieuwe keuzes is één exemplaar per QR-aanvraag ingesteld. De uitzondering
+is VIVES-000042: acht AA-batterijen, oftewel één leverancierspak. De overige
+artikelen houden hun bestaande aanvraaginstellingen. De reproduceerbare
+hoeveelheden staan in [qr-quantities.vives.json](../deploy/qr-quantities.vives.json).
+
+Vier artikelen blijven zonder Farnell-code: **VIVES-000037 Pololu-modules**,
+**VIVES-000038 JOY-IT JT-POWER 2.0**, **VIVES-000039 HNP06-090** en
+**VIVES-000040 SONOFF KZ0501200V**. Voor Pololu ontbreekt een model en is geen
+betrouwbare Farnell-match gevonden. De drie voedingen zijn al specifiek benoemd;
+een niet-bevestigde vervanger wordt niet als hetzelfde product opgeslagen.
+
+Bij de herstart voor de hoeveelheidsinstellingen kwam de op de VM al klaargezette
+nieuwere QR-image in gebruik. Deze bestaande versie ondersteunt extra
+bestelregels zonder leverancierscode. Daarom kunnen alle 50 detailpagina's
+laden: 46 met een Farnell-SKU en vier met handmatige leverancierskeuze. Deze
+functie is behouden. Testen van aanvragen gebeurt met `dry_run=True`, een
+afzonderlijk tijdelijk aanvraagregister en een API-client die uitsluitend GET
+toelaat; de bestaande bestellijst en gewone en extra regels worden vergeleken.
+
+Eindresultaat: alle 50 detailroutes laden; 46 tonen een Farnell-SKU en vier
+gebruiken de handmatige leverancierskeuze. Alle 50 aanvraagpaden zijn met
+uitsluitend GET-aanroepen in dry-run gecontroleerd. De vijf Raspberry Pi's
+geven één bord per aanvraag; het batterijartikel geeft acht batterijen als één
+verpakking. De bestellijst, gewone regels en extra regels bleven ongewijzigd.
+Het actuele OpenAPI-contract en de rechtencontrole slagen. De 52 relevante
+catalogus-, label- en QR-tests slagen in de afzonderlijke validatieomgeving.
+
 ## Uitgevoerde VIVES-migratie — 11 december 2026
 
 De catalogus op de VM is bijgewerkt: 50 unieke IPN's `VIVES-000001` t/m
