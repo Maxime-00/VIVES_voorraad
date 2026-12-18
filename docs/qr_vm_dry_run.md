@@ -1,6 +1,9 @@
 # VM-dry-run
 
-De twee nieuwe services zijn opt-in met profiel `qr-dry-run`. Alleen deze services
+De dry-run met een telefoon is geslaagd op de VIVES-VM. Gebruik deze procedure
+om de test te herhalen, bijvoorbeeld na een wijziging aan de VM, proxy of QR-app.
+
+De twee QR-services zijn opt-in met profiel `qr-dry-run`. Alleen deze services
 worden gestart; InvenTree, PostgreSQL, Authentik en hun bestaande proxy blijven zoals ze zijn.
 De bestaande `Caddyfile` is ongewijzigd. `deploy/Caddyfile.qr` hoort uitsluitend bij
 de nieuwe `qr-proxy` en gebruikt TCP 8443. Geen HTTP-poort wordt gepubliceerd.
@@ -68,11 +71,13 @@ curl --cacert /tmp/vives-qr-root.crt "https://${QR_BIND_IP}:8443/healthz"
 docker compose --profile qr-dry-run exec -T qr-web python -m scripts.qr_vm_check
 ```
 
+Gebruik op de gemigreerde VM de QR-image gebouwd vanaf `main`. Die versie van
+`qr_vm_check` gebruikt `VIVES-000002`, de actuele IPN van het testonderdeel.
+
 `qr_vm_check` haalt met GET het installatieschema op, controleert het bestaande
 OpenAPI-contract, API v570, IPN/SKU en PO, voert een interne dry-run uit en vergelijkt
 PO/regel-snapshots vóór/na. Alleen schema-opslag in het eigen QR-state-volume wordt
-geschreven. De controle faalt veilig bij afwijkingen. Het exportpad/schema-contract
-kan op de echte installatie nog aanpassing nodig hebben; dat is hier niet bewezen.
+geschreven. De controle faalt veilig bij afwijkingen.
 Een ongewijzigde snapshot bewijst alleen de betrokken PO en regels, geen volledige DB-audit.
 
 Scan nu de QR op de vertrouwde telefoon, meld aan, controleer Resistor 1K/SKU 9339051,
@@ -94,11 +99,9 @@ docker compose --profile qr-dry-run stop qr-web qr-proxy
 
 Gebruik geen `docker compose down` of `down -v`: dat kan bestaande services raken.
 
-## Lokale verificatie en beperkingen
+## Compose-configuratie valideren
 
-De image is gebouwd en als non-root met read-only filesystem zonder netwerk getest.
-Caddy valideert de nieuwe configuratie. Compose is geparst met tijdelijke testwaarden
-en een lege env_file: alle bestaande service-definities zijn identiek aan de vorige
-commit. De lokale root `.env` bevat standalone labels die Docker Compose niet accepteert;
-die is niet gewijzigd. Op de VM moeten labels commentaar zijn (`# ...`) en variabelen
-gewone `NAAM=waarde`-regels. Voer daar `config --quiet` uit vóór starten.
+De Compose-configuratie op de VIVES-VM is gecontroleerd. Als je Compose lokaal
+draait, gebruik je in `.env` `NAAM=waarde` voor instellingen en `#` voor kopjes
+en opmerkingen. Valideer de configuratie vóór het starten met
+`docker compose --profile qr-dry-run config --quiet`.

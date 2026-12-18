@@ -1,5 +1,9 @@
 # QR-aanvragen en labels
 
+De QR-app is in gebruik op de VIVES-VM. Een scan met bevestiging is geslaagd in
+dry-run. Bij de live test is een bestelregel toegevoegd in InvenTree. De
+QR-labels op de VM zijn vernieuwd voor de `VIVES-`-artikelcodes.
+
 Deze afzonderlijke FastAPI-app vervangt voor nieuwe QR-codes de oude Flask-flow.
 De bestaande `inventree_qr_api.py` en Caddyfile zijn niet gewijzigd. De optionele
 Docker-dry-runservices en HTTPS-procedure staan in [VM-dry-run](qr_vm_dry_run.md).
@@ -40,6 +44,10 @@ en moeten bij de beoordeling van de bestellijst worden gecontroleerd.
 
 ## QR-labels genereren
 
+Gebruik voor de gemigreerde VM de generator op `main` met `--vives` voor een
+volledige labelset of `--ipn VIVES-000002` voor één onderdeel. De voorbeelden met
+`B303-` hieronder horen bij de oudere catalogus van deze branch.
+
 Voer de opdrachten uit vanuit de repo-root. Stel `INVENTREE_SITE_URL` en
 `INVENTREE_API_TOKEN` in via de bestaande `.env` of procesomgeving. Gebruik een
 InvenTree-token met leestoegang tot onderdelen, leveranciers en SupplierParts.
@@ -65,7 +73,7 @@ leverancierskoppeling en verpakking kloppen. QR-codes bevatten alleen de
 webapp-origin en de IPN-route. De afgedrukte labels blijven bruikbaar bij een
 nieuwe bestellijst of gewijzigde bestelhoeveelheid.
 
-## OpenAPI v570 en eerste live test
+## OpenAPI v570 en live test herhalen
 
 Live mode vereist runtime API-versie 570 en een geëxporteerd JSON OpenAPI-schema
 van de installatie via `QR_OPENAPI_FILE` (absoluut pad). De app controleert
@@ -74,13 +82,14 @@ Afwijkingen blokkeren schrijven. InvenTree gebruikt de SupplierPart-PK voor
 `part` op de bestelregel en statuscode 10 voor Pending.
 [InvenTree order-API](https://docs.inventree.org/en/stable/api/schema/order/)
 
-Nog nodig voor de eerste live test:
+Gebruik deze stappen bij een nieuwe uitrol of om de live werking opnieuw te testen.
 
 1. Exporteer/review het echte v570-schema en configureer `QR_OPENAPI_FILE`.
 2. Host de app achter HTTPS; stel credentials en een permanent lokaal SQLite-pad in
    met `QR_DATABASE`. Mount deze directory persistent bij eventuele containerhosting.
-3. Voer met `QR_DRY_RUN=true` een scan en bevestiging uit voor B303-002. Controleer
-   naam, SKU 9339051, PO-0001, Farnell, Pending en bestemming B303 in InvenTree.
+3. Voer met `QR_DRY_RUN=true` een scan en bevestiging uit voor `VIVES-000002`
+   op de VM. Controleer het onderdeel, SKU 9339051, de gekozen bestellijst,
+   leverancier Farnell en de status Pending in InvenTree.
 4. Schakel schrijven pas in na expliciete toestemming. Voor Docker Compose zijn
    zowel de override `-f docker-compose.yml -f deploy/compose.qr-live.yml` als
    `QR_DRY_RUN=false` nodig. De override gebruikt standaard
